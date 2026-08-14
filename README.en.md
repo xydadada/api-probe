@@ -1,5 +1,9 @@
 # API Probe
 
+<p align="center">
+  <img src="docs/api-probe-social-preview-v2.jpg" alt="API Probe multi-protocol API health checks and diagnostics" width="100%">
+</p>
+
 [![CI](https://github.com/xydadada/api-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/xydadada/api-probe/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/xydadada/api-probe)](https://github.com/xydadada/api-probe/releases/latest)
 [![GitHub downloads](https://img.shields.io/github/downloads/xydadada/api-probe/total?label=downloads)](https://github.com/xydadada/api-probe/releases)

@@ -1,7 +1,7 @@
 # API Probe - 多协议 API 测活工具
 
 <p align="center">
-  <img src="docs/api-probe-social-preview.jpg" alt="API Probe 多协议 API 测活与诊断" width="100%">
+  <img src="docs/api-probe-social-preview-v2.jpg" alt="API Probe 多协议 API 测活与诊断" width="100%">
 </p>
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>

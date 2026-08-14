@@ -229,6 +229,20 @@ test('frontend script compiles and every referenced element ID exists once', () 
   assert.deepEqual(missing, []);
 });
 
+test('frontend branding assets exist and use valid image containers', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const logo = fs.readFileSync(new URL('../public/assets/api-probe-logo.png', import.meta.url));
+  const favicon = fs.readFileSync(new URL('../public/assets/favicon-64.png', import.meta.url));
+  const icon = fs.readFileSync(new URL('../public/assets/api-probe.ico', import.meta.url));
+
+  assert.ok(html.includes('/assets/api-probe-logo.png'));
+  assert.ok(html.includes('/assets/favicon-64.png'));
+  assert.ok(html.includes('/assets/api-probe.ico'));
+  assert.deepEqual([...logo.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([...favicon.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0]);
+});
+
 test('local API applies provider auth and never echoes the key', async () => {
   responseMode = 'valid';
   lastRequestHeaders = {};

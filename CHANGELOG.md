@@ -2,6 +2,13 @@
 
 本文件记录 API Probe 的重要变更。
 
+## [Unreleased]
+
+### 改进
+
+- 增加统一的 API Probe Logo、多尺寸 Windows 图标、网页 favicon 和品牌化 GitHub 预览图。
+- Windows 启动器改用 PowerShell 7 的 Unicode 输出，避免旧版 CMD 中文乱码。
+
 ## [1.1.1] - 2026-08-14
 
 ### 修复
