@@ -1587,5 +1587,5 @@ export {
   loadProviders, buildAuthHeaders, buildRequest, sendRaw, extractResult, classifyStatus,
   maskSecret, sanitize, normBase, runSimpleTest, runProTest, extractByPath,
   fetchModelList, probeBalance, runBatchTest, fetchUserModels,
-  numberField, stringField, normalizeExpiresAt, parseBalanceRecord, resolveCliConfig, startServer,
+  numberField, stringField, normalizeExpiresAt, parseBalanceRecord, resolveCliConfig, startServer, main,
 };

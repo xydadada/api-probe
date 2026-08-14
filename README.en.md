@@ -40,6 +40,8 @@ Run directly from GitHub without cloning:
 npx --yes github:xydadada/api-probe --serve
 ```
 
+The published npm package can also be started with `npx api-probe --serve`.
+
 Or clone the repository:
 
 Clone the repository and start the local service:

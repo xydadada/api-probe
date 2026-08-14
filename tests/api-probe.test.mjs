@@ -338,6 +338,14 @@ test('CLI JSON listing is parseable and invalid ports fail cleanly', () => {
   assert.match(invalidPort.stderr, /端口/);
 });
 
+test('npm bin wrapper exposes the CLI help', () => {
+  const wrapper = fileURLToPath(new URL('../bin/api-probe.js', import.meta.url));
+  const result = spawnSync(process.execPath, [wrapper, '--help'], { encoding: 'utf8' });
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /API Probe/);
+  assert.equal(result.stderr, '');
+});
+
 test('CLI configuration gives arguments priority over provider and environment variables', () => {
   const env = {
     API_PROBE_BASE_URL: 'https://api-probe.example/v1',

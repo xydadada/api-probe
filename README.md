@@ -48,6 +48,8 @@
 npx --yes github:xydadada/api-probe --serve
 ```
 
+npm 正式包也可直接运行：`npx api-probe --serve`。
+
 ### 方式一：图形界面（推荐）
 
 1. 下载仓库，或运行 `git clone https://github.com/xydadada/api-probe.git`
