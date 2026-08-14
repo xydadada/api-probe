@@ -1,15 +1,36 @@
 # API Probe - 多协议 API 测活工具
 
+[![CI](https://github.com/xydadada/api-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/xydadada/api-probe/actions/workflows/ci.yml)
+[![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 面向常见大模型接口的本地测活与兼容性诊断工具，支持简洁模式和专业模式。可配置协议、base URL、认证方式和请求体；非标准接口可通过专业模式测试。
+
+## 功能亮点
+
+- 支持 OpenAI Chat、OpenAI Responses、Anthropic、Gemini 及常见兼容接口。
+- 同时提供本地图形界面、命令行和机器可读 JSON 输出。
+- 可获取模型列表、批量测活、查询常见中转站余额与构造专业请求。
+- API Key 不写入配置档案，错误结果自动脱敏；本地入口包含跨站、SSRF 和资源限制防护。
+- 无第三方运行时依赖，下载后使用 Node.js 即可运行。
 
 ## 快速开始
 
 ### 方式一：图形界面（推荐）
 
-1. 双击 **`启动.bat`**（需已安装 Node.js）
-2. 自动打开浏览器 `http://127.0.0.1:8765`
-3. 在**简洁模式**选预设或手动填 base url + key + 模型 → 点「测试调用」
-4. 或切到**专业模式**构造自定义请求
+1. 下载仓库，或运行 `git clone https://github.com/xydadada/api-probe.git`
+2. 双击 **`启动.bat`**（需已安装 Node.js）
+3. 自动打开浏览器 `http://127.0.0.1:8765`
+4. 在**简洁模式**选预设或手动填 base url + key + 模型 → 点「测试调用」
+5. 或切到**专业模式**构造自定义请求
+
+macOS / Linux 或偏好终端的用户可运行：
+
+```bash
+git clone https://github.com/xydadada/api-probe.git
+cd api-probe
+npm start
+```
 
 > 浏览器会先把 API Key 发送给仅监听 `127.0.0.1` 的本地服务，再由本地服务转发到目标服务器。工具不会把 Key 写入服务端日志或结果文件。
 
@@ -157,7 +178,9 @@ node api-probe.mjs --pro-test --method POST --url "https://xxx/v1/chat/completio
 
 ```
 api-probe/
+├── .github/workflows/ # GitHub Actions 离线回归
 ├── api-probe.mjs      # 核心引擎 + CLI + 本地服务
+├── package.json       # npm 启动、测试与检查命令
 ├── providers.json     # 可编辑的 provider 预设库（18 家）
 ├── public/index.html  # 图形化 UI（双模式 + 增强功能）
 ├── tests/             # 不访问真实 API 的离线回归测试
@@ -168,8 +191,8 @@ api-probe/
 ## 离线验证
 
 ```bash
-node --check api-probe.mjs
-node --test tests/api-probe.test.mjs
+npm test       # 运行离线回归测试
+npm run check # 语法检查 + 完整离线回归
 ```
 
 测试只会启动一个临时的 `127.0.0.1` 模拟服务，不会读取真实 Key，也不会请求外部 API。
@@ -177,3 +200,13 @@ node --test tests/api-probe.test.mjs
 ## 环境要求
 
 - Node.js 18+（系统需能访问你测试的目标 API 所在网络）
+
+## 参与贡献
+
+欢迎提交 Issue 或 Pull Request。修改核心逻辑、前端或 provider 预设后，请先运行 `npm run check`；请勿在 Issue、日志、截图或测试文件中提交真实 API Key。
+
+安全问题请按照 [SECURITY.md](SECURITY.md) 中的方式报告，不要在公开 Issue 中披露尚未修复的漏洞。
+
+## 许可证
+
+本项目使用 [MIT License](LICENSE)。
