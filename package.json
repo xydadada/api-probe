@@ -1,0 +1,15 @@
+{
+  "name": "api-probe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本地运行的多协议大模型 API 测活与兼容性诊断工具",
+  "type": "module",
+  "scripts": {
+    "start": "node api-probe.mjs --serve",
+    "test": "node --test tests/api-probe.test.mjs",
+    "check": "node --check api-probe.mjs && node --test tests/api-probe.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

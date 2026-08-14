@@ -1,0 +1,338 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import { once } from 'node:events';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  buildRequest,
+  fetchModelList,
+  probeBalance,
+  runProTest,
+  runSimpleTest,
+  sendRaw,
+  startServer,
+} from '../api-probe.mjs';
+
+let server;
+let apiServer;
+let origin;
+let apiOrigin;
+let responseMode = 'valid';
+let lastRequestHeaders = {};
+let requestCount = 0;
+let responseSecret = '';
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    requestCount++;
+    lastRequestHeaders = req.headers;
+    res.setHeader('Content-Type', 'application/json');
+    if (responseMode === 'models-error') {
+      res.statusCode = 503;
+      res.end(JSON.stringify({ error: { message: 'temporary unavailable' } }));
+      return;
+    }
+    if (responseMode === 'business-error') {
+      res.end(JSON.stringify({ error: { code: 'bad_request', message: 'rejected' } }));
+      return;
+    }
+    if (responseMode === 'large-response') {
+      res.setHeader('Content-Type', 'text/plain');
+      res.end('x'.repeat(4 * 1024 * 1024 + 1));
+      return;
+    }
+    if (responseMode === 'redirect') {
+      res.statusCode = 302;
+      res.setHeader('Location', `${origin}/redirect-target`);
+      res.end();
+      return;
+    }
+    if (responseMode === 'invalid-json') {
+      res.end('{broken-json');
+      return;
+    }
+    if (responseMode === 'slow') {
+      setTimeout(() => res.end(JSON.stringify({ choices: [{ message: { content: 'late' } }] })), 80);
+      return;
+    }
+    if (responseMode === 'balance-secret') {
+      res.end(JSON.stringify({ data: { name: responseSecret, total_granted: 10, total_used: 2 } }));
+      return;
+    }
+    if (responseMode === 'ranked-errors') {
+      res.statusCode = req.url.startsWith('/v1/') ? 401 : 404;
+      res.end(JSON.stringify({ error: { message: res.statusCode === 401 ? 'invalid key' : 'missing route' } }));
+      return;
+    }
+    res.end(JSON.stringify({
+      model: 'test-model',
+      choices: [{ message: { content: 'ok' } }],
+      usage: { total_tokens: 2 },
+    }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  apiServer = startServer(0);
+  if (!apiServer.listening) await once(apiServer, 'listening');
+  apiOrigin = `http://127.0.0.1:${apiServer.address().port}`;
+});
+
+after(async () => {
+  if (apiServer) await new Promise(resolve => apiServer.close(resolve));
+  if (server) await new Promise(resolve => server.close(resolve));
+});
+
+test('Gemini key uses a header and never appears in the URL', () => {
+  const key = 'test-secret-key-1234';
+  const request = buildRequest('gemini', 'https://example.invalid/v1beta', key, 'gemini-test', 'hi');
+  assert.equal(request.url.includes(key), false);
+  assert.equal(request.headers['x-goog-api-key'], key);
+});
+
+test('provider auth=none does not add a bearer header', () => {
+  const request = buildRequest('openai-chat', origin, 'ignored-key', 'test-model', 'hi', { type: 'none' });
+  assert.equal(Object.hasOwn(request.headers, 'Authorization'), false);
+});
+
+test('simple test accepts a valid response without returning the API key', async () => {
+  responseMode = 'valid';
+  const key = 'test-secret-key-5678';
+  const result = await runSimpleTest({
+    protocol: 'openai-chat',
+    baseUrl: `${origin}/v1`,
+    apiKey: key,
+    model: 'test-model',
+    prompt: 'hi',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.content, 'ok');
+  assert.equal(JSON.stringify(result).includes(key), false);
+  assert.equal(Object.hasOwn(result, 'secrets'), false);
+});
+
+test('HTTP 200 with an error object is not reported as success', async () => {
+  responseMode = 'business-error';
+  const result = await runSimpleTest({
+    protocol: 'openai-chat',
+    baseUrl: `${origin}/v1`,
+    apiKey: 'throwaway-test-key',
+    model: 'test-model',
+    prompt: 'hi',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.errorMessage, 'rejected');
+});
+
+test('simple mode validates parameters before any network request', async () => {
+  requestCount = 0;
+  const invalidBase = await runSimpleTest({ protocol: 'openai-chat', baseUrl: 'file:///tmp/api', model: 'test-model' });
+  const invalidProtocol = await runSimpleTest({ protocol: 'unknown', baseUrl: origin, model: 'test-model' });
+  const missingModel = await runSimpleTest({ protocol: 'openai-chat', baseUrl: origin, model: '' });
+  assert.equal(invalidBase.classification.label, '参数错误');
+  assert.equal(invalidProtocol.classification.label, '参数错误');
+  assert.equal(missingModel.classification.label, '参数错误');
+  assert.equal(requestCount, 0);
+});
+
+test('credential-bearing probes do not follow redirects', async () => {
+  responseMode = 'redirect';
+  requestCount = 0;
+  const result = await runSimpleTest({
+    protocol: 'openai-chat', baseUrl: `${origin}/v1`, apiKey: 'redirect-test-key', model: 'test-model',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 302);
+  assert.equal(requestCount, 1);
+});
+
+test('the most informative failed attempt is returned', async () => {
+  responseMode = 'ranked-errors';
+  const result = await runSimpleTest({ protocol: 'openai-chat', baseUrl: origin, apiKey: 'bad-key', model: 'test-model' });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 401);
+  assert.equal(result.errorMessage, 'invalid key');
+});
+
+test('invalid JSON and timeouts receive useful classifications', async () => {
+  responseMode = 'invalid-json';
+  const invalid = await runSimpleTest({ protocol: 'openai-chat', baseUrl: `${origin}/v1`, model: 'test-model' });
+  assert.equal(invalid.ok, false);
+  assert.match(invalid.errorMessage, /JSON/);
+
+  responseMode = 'slow';
+  const timedOut = await runSimpleTest({ protocol: 'openai-chat', baseUrl: `${origin}/v1`, model: 'test-model', timeoutMs: 10 });
+  assert.equal(timedOut.ok, false);
+  assert.equal(timedOut.classification.label, '超时');
+});
+
+test('balance results sanitize secrets from parsed and raw fields', async () => {
+  responseMode = 'balance-secret';
+  responseSecret = 'balance-secret-key-1234';
+  const result = await probeBalance({ baseUrl: origin, apiKey: responseSecret });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(result).includes(responseSecret), false);
+});
+
+test('model-list errors preserve the real upstream status', async () => {
+  responseMode = 'models-error';
+  const result = await fetchModelList({
+    protocol: 'openai-chat',
+    baseUrl: origin,
+    apiKey: 'throwaway-test-key',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 503);
+});
+
+test('professional mode rejects loopback targets before sending a request', async () => {
+  const result = await runProTest({ method: 'GET', url: `${origin}/private` });
+  assert.equal(result.ok, false);
+  assert.match(String(result.errorMessage || result.error || ''), /内网|本机|loopback|不允许|安全/i);
+});
+
+test('outbound request and response size limits are enforced', async () => {
+  const tooLargeRequest = await sendRaw(origin, 'POST', {}, 'x'.repeat(2 * 1024 * 1024 + 1));
+  assert.equal(tooLargeRequest.ok, false);
+  assert.equal(tooLargeRequest.isRequestTooLarge, true);
+
+  responseMode = 'large-response';
+  const tooLargeResponse = await runSimpleTest({
+    protocol: 'openai-chat',
+    baseUrl: `${origin}/v1`,
+    apiKey: 'throwaway-test-key',
+    model: 'test-model',
+  });
+  assert.equal(tooLargeResponse.ok, false);
+  assert.match(String(tooLargeResponse.errorMessage), /大小限制/);
+});
+
+test('saved browser profiles do not persist API keys', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const currentForm = html.match(/function currentForm\(\)\s*\{([\s\S]*?)\n\s*\}/)?.[1] || '';
+  assert.equal(/apiKey\s*:/.test(currentForm), false);
+});
+
+test('frontend script compiles and every referenced element ID exists once', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, 'inline script should exist');
+  assert.doesNotThrow(() => new Function(script));
+
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'element IDs should be unique');
+  const references = [...script.matchAll(/\$\('([^']+)'\)/g)].map(match => match[1]);
+  const missing = [...new Set(references.filter(id => !ids.includes(id)))];
+  assert.deepEqual(missing, []);
+});
+
+test('local API applies provider auth and never echoes the key', async () => {
+  responseMode = 'valid';
+  lastRequestHeaders = {};
+  const key = 'local-api-secret-key';
+  const response = await fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      providerId: 'ollama',
+      baseUrl: `${origin}/v1`,
+      model: 'test-model',
+      apiKey: key,
+    }),
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(Object.hasOwn(lastRequestHeaders, 'authorization'), false);
+  assert.equal(JSON.stringify(result).includes(key), false);
+});
+
+test('local API uses non-2xx statuses for business failures', async () => {
+  responseMode = 'business-error';
+  const response = await fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      protocol: 'openai-chat',
+      baseUrl: `${origin}/v1`,
+      model: 'test-model',
+      apiKey: 'throwaway-test-key',
+    }),
+  });
+  const result = await response.json();
+  assert.equal(response.status, 422);
+  assert.equal(result.ok, false);
+});
+
+test('local API rejects invalid JSON and unsupported content types', async () => {
+  const invalidJson = await fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{not-json',
+  });
+  assert.equal(invalidJson.status, 400);
+
+  const wrongType = await fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: '{}',
+  });
+  assert.equal(wrongType.status, 415);
+});
+
+test('local API rejects oversized request bodies', async () => {
+  const response = await fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ padding: 'x'.repeat(2 * 1024 * 1024) }),
+  });
+  assert.equal(response.status, 413);
+});
+
+test('local API rejects poisoned hosts, cross-site origins, and wrong methods', async () => {
+  const parsed = new URL(apiOrigin);
+  const poisonedStatus = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: '127.0.0.1', port: Number(parsed.port), path: '/api/providers', method: 'GET', headers: { Host: 'attacker.example' },
+    }, response => { response.resume(); response.on('end', () => resolve(response.statusCode)); });
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(poisonedStatus, 403);
+
+  const crossSite = await fetch(`${apiOrigin}/api/providers`, { headers: { Origin: 'https://attacker.example' } });
+  assert.equal(crossSite.status, 403);
+
+  const wrongMethod = await fetch(`${apiOrigin}/api/providers`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('allow'), 'GET');
+});
+
+test('local API caps concurrent paid operations', async () => {
+  responseMode = 'slow';
+  const requests = Array.from({ length: 9 }, () => fetch(`${apiOrigin}/api/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ protocol: 'openai-chat', baseUrl: `${origin}/v1`, model: 'test-model' }),
+  }));
+  const responses = await Promise.all(requests);
+  const statuses = responses.map(response => response.status);
+  await Promise.all(responses.map(response => response.text()));
+  assert.equal(statuses.filter(status => status === 429).length, 1);
+  assert.equal(statuses.filter(status => status === 200).length, 8);
+});
+
+test('CLI JSON listing is parseable and invalid ports fail cleanly', () => {
+  const cli = fileURLToPath(new URL('../api-probe.mjs', import.meta.url));
+  const listing = spawnSync(process.execPath, [cli, '--list', '--json'], { encoding: 'utf8' });
+  assert.equal(listing.status, 0);
+  const parsed = JSON.parse(listing.stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(Array.isArray(parsed.providers), true);
+
+  const invalidPort = spawnSync(process.execPath, [cli, '--serve', '--port', '0'], { encoding: 'utf8' });
+  assert.equal(invalidPort.status, 1);
+  assert.match(invalidPort.stderr, /端口/);
+});

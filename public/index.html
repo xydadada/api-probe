@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Probe - 多协议 API 测活工具</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #07101f;
+    --surface: rgba(15, 27, 47, .92);
+    --surface-2: #111f35;
+    --surface-3: #0a1528;
+    --border: rgba(148, 163, 184, .16);
+    --border-strong: rgba(148, 163, 184, .28);
+    --text: #edf5ff;
+    --muted: #91a3ba;
+    --faint: #60748f;
+    --brand: #55a7ff;
+    --brand-strong: #2f88f5;
+    --brand-soft: rgba(85, 167, 255, .12);
+    --ok: #52d69a;
+    --warn: #f4c86a;
+    --err: #ff8d96;
+    --radius: 18px;
+    --shadow: 0 22px 70px rgba(0, 0, 0, .26);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { min-width: 320px; }
+  body {
+    min-height: 100vh;
+    padding: 32px 20px 24px;
+    background:
+      radial-gradient(circle at 12% -10%, rgba(47, 136, 245, .18), transparent 34%),
+      radial-gradient(circle at 90% 8%, rgba(51, 211, 171, .09), transparent 28%),
+      var(--bg);
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  button, input, select, textarea { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  .wrap { width: min(1180px, 100%); margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .brand-mark {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+    background: linear-gradient(145deg, #63b5ff, #277be8); color: white; font-size: 20px;
+    box-shadow: 0 10px 30px rgba(47, 136, 245, .3);
+  }
+  h1 { font-size: clamp(20px, 3vw, 25px); letter-spacing: -.03em; color: #fff; line-height: 1.15; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .local-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 999px; background: rgba(7, 16, 31, .56); color: var(--muted); font-size: 12px; white-space: nowrap;
+  }
+  .local-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(82, 214, 154, .1); }
+  .tabs {
+    display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 18px; border: 1px solid var(--border);
+    border-radius: 13px; background: rgba(7, 16, 31, .66);
+  }
+  .tab {
+    min-width: 118px; padding: 9px 16px; border: 0; border-radius: 9px; cursor: pointer;
+    background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; transition: .18s ease;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--surface-2); color: #fff; box-shadow: 0 3px 14px rgba(0,0,0,.2); }
+  .panel-grid { display: grid; grid-template-columns: minmax(0, .88fr) minmax(390px, 1.12fr); gap: 18px; align-items: start; }
+  .surface {
+    overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+    box-shadow: var(--shadow); backdrop-filter: blur(18px);
+  }
+  .surface-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 17px; border-bottom: 1px solid var(--border); }
+  .surface-title { color: #fff; font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
+  .surface-copy { margin-top: 3px; color: var(--faint); font-size: 12px; }
+  .step-badge { padding: 5px 9px; border-radius: 8px; background: var(--brand-soft); color: #8fc5ff; font: 700 11px/1.2 ui-monospace, monospace; }
+  .surface-body { padding: 21px 22px 23px; }
+  .section + .section { margin-top: 21px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .section-label { margin-bottom: 11px; color: #b8c7d9; font-size: 11px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+  .field { min-width: 0; }
+  .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .field-wide { grid-column: 1 / -1; }
+  label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 12px; font-weight: 650; }
+  input, select, textarea {
+    width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+    outline: none; background: var(--surface-3); color: var(--text); font-size: 13px; transition: border-color .16s, box-shadow .16s, background .16s;
+  }
+  input::placeholder, textarea::placeholder { color: #536781; }
+  textarea { min-height: 92px; resize: vertical; font: 12.5px/1.55 "Cascadia Code", Consolas, monospace; }
+  input:hover, select:hover, textarea:hover { border-color: rgba(148, 163, 184, .42); }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(85, 167, 255, .11); background: #0c1930; }
+  .profile-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+  .row-2 { display: flex; gap: 8px; align-items: stretch; }
+  .row-2 input { flex: 1; min-width: 0; }
+  .provider-hint { min-height: 18px; margin-top: 6px; color: var(--faint); font-size: 11px; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    min-height: 40px; padding: 9px 14px; border: 1px solid transparent; border-radius: 10px; cursor: pointer;
+    font-size: 12.5px; font-weight: 750; transition: transform .15s, background .15s, border-color .15s, opacity .15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); }
+  button:focus-visible { outline: 3px solid rgba(85, 167, 255, .32); outline-offset: 2px; }
+  button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+  .btn-primary { background: linear-gradient(135deg, #58adff, var(--brand-strong)); color: white; box-shadow: 0 9px 24px rgba(47, 136, 245, .23); }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #6ab7ff, #398ff8); }
+  .btn-secondary { border-color: var(--border); background: rgba(148, 163, 184, .07); color: #c6d4e4; }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(148, 163, 184, .12); }
+  .btn-compact { min-height: 43px; padding-inline: 12px; }
+  .primary-action { width: 100%; min-height: 47px; margin-top: 16px; font-size: 14px; }
+  .quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 9px; }
+  .toggle { min-width: 54px; min-height: 43px; padding: 8px 10px; border-color: var(--border); background: var(--surface-2); color: var(--muted); }
+  .hint { color: var(--faint); font-size: 11.5px; line-height: 1.55; }
+  .advanced { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; background: rgba(7, 16, 31, .32); }
+  .advanced > summary { padding: 12px 14px; list-style: none; color: #b7c6d9; font-size: 12px; font-weight: 750; cursor: pointer; }
+  .advanced > summary::-webkit-details-marker { display: none; }
+  .advanced > summary::after { content: '+'; float: right; color: var(--faint); font-size: 16px; line-height: 1; }
+  .advanced[open] > summary::after { content: '−'; }
+  .advanced-content { padding: 2px 14px 15px; border-top: 1px solid var(--border); }
+  .result-surface { min-height: 580px; }
+  .result-body { padding: 20px 22px 24px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  .stat-item { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(7, 16, 31, .42); }
+  .stat-label { display: block; margin-bottom: 3px; color: var(--faint); font-size: 10px; }
+  .stat-value { color: #dceaff; font-size: 14px; font-weight: 800; }
+  .result-block + .result-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .result-block:empty { display: none; }
+  .empty-state { display: grid; place-items: center; min-height: 270px; padding: 28px; text-align: center; }
+  .empty-icon { display: grid; place-items: center; width: 50px; height: 50px; margin: 0 auto 13px; border-radius: 15px; background: var(--brand-soft); color: #7dbbff; font-size: 21px; }
+  .empty-title { color: #dce8f7; font-size: 14px; font-weight: 750; }
+  .empty-copy { max-width: 330px; margin-top: 5px; color: var(--faint); font-size: 12px; }
+  .tag { display: inline-flex; align-items: center; padding: 5px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 800; margin-bottom: 11px; }
+  .tag-ok { border-color: rgba(82, 214, 154, .22); background: rgba(82, 214, 154, .11); color: #7ee5b8; }
+  .tag-err { border-color: rgba(255, 141, 150, .22); background: rgba(255, 141, 150, .1); color: #ffabb1; }
+  .tag-warn { border-color: rgba(244, 200, 106, .23); background: rgba(244, 200, 106, .1); color: #f6d58d; }
+  .tag-info { border-color: rgba(85, 167, 255, .22); background: var(--brand-soft); color: #9acbff; }
+  .result-line { margin: 6px 0; color: #b9c9dc; font-size: 12.5px; line-height: 1.55; word-break: break-word; }
+  .k { color: #77b6f6; } .v { color: #e3edf8; }
+  pre {
+    max-height: 350px; margin-top: 9px; padding: 13px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+    border: 1px solid var(--border); border-radius: 10px; background: #06101f; color: #bfd0e4; font: 11.5px/1.6 "Cascadia Code", Consolas, monospace;
+  }
+  details { margin-top: 10px; }
+  summary { color: #80baff; font-size: 12px; cursor: pointer; }
+  .model-item { display: inline-flex; align-items: center; margin: 3px; padding: 5px 6px 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-3); color: #9bcaff; font: 11.5px ui-monospace, monospace; }
+  .model-name { margin-right: 4px; }
+  .model-copy { min-height: 22px; padding: 1px 4px; border: 0; background: transparent; color: #55a7ff; font-size: 10px; }
+  .model-copy:hover { color: #fff; }
+  .pro-grid { grid-template-columns: minmax(0, 1.06fr) minmax(360px, .94fr); }
+  footer { margin-top: 22px; text-align: center; color: #52677f; font-size: 11px; }
+  .hidden { display: none !important; }
+  @media (max-width: 900px) {
+    .panel-grid, .pro-grid { grid-template-columns: 1fr; }
+    .result-surface { min-height: 420px; }
+  }
+  @media (max-width: 620px) {
+    body { padding: 20px 12px; }
+    .topbar { align-items: flex-start; }
+    .local-pill { display: none; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .tab { min-width: 0; }
+    .surface-head, .surface-body, .result-body { padding-left: 16px; padding-right: 16px; }
+    .field-grid, .quick-actions, .stats-grid { grid-template-columns: 1fr 1fr; }
+    .field-wide { grid-column: 1 / -1; }
+    .profile-row { grid-template-columns: 1fr 1fr; }
+    .profile-row select { grid-column: 1 / -1; }
+  }
+  @media (max-width: 420px) {
+    .field-grid, .quick-actions, .stats-grid { grid-template-columns: 1fr; }
+    .btn-group > button { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">⌁</div>
+      <div>
+        <h1>API Probe</h1>
+        <div class="sub">快速确认地址、密钥、协议与模型是否真正可用</div>
+      </div>
+    </div>
+    <div class="local-pill"><span class="local-dot"></span>仅在本机运行 · 127.0.0.1</div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="测试模式">
+    <button class="tab active" id="tabSimple" role="tab" aria-selected="true" aria-controls="panelSimple" onclick="switchTab('simple')">快速测活</button>
+    <button class="tab" id="tabPro" role="tab" aria-selected="false" aria-controls="panelPro" onclick="switchTab('pro')">自定义请求</button>
+  </nav>
+
+  <!-- 简洁模式 -->
+  <div id="panelSimple" role="tabpanel" aria-labelledby="tabSimple">
+    <div class="panel-grid">
+      <section class="surface" aria-labelledby="quickSetupTitle">
+        <div class="surface-head">
+          <div>
+            <div class="surface-title" id="quickSetupTitle">连接配置</div>
+            <div class="surface-copy">选择预设，或手动填写一组 API 参数</div>
+          </div>
+          <span class="step-badge">01 / SETUP</span>
+        </div>
+        <div class="surface-body">
+          <div class="section">
+            <div class="section-label">配置档案</div>
+            <div class="profile-row">
+              <select id="profileSelect" aria-label="配置档案" onchange="onSelectProfile()">
+                <option value="">选择已保存档案...</option>
+              </select>
+              <button class="btn-secondary btn-compact" type="button" onclick="saveProfile()">保存</button>
+              <button class="btn-secondary btn-compact" type="button" onclick="deleteProfile()">删除</button>
+            </div>
+            <div class="provider-hint">档案不会保存 API Key。</div>
+          </div>
+
+          <div class="section">
+            <div class="section-label">目标服务</div>
+            <div class="field-grid">
+              <div class="field field-wide">
+                <label for="sProvider">服务预设</label>
+                <select id="sProvider" onchange="onProviderSelect()">
+                  <option value="">手动填写</option>
+                </select>
+                <div class="provider-hint" id="sProviderHint" aria-live="polite">选择预设后会自动填入协议、地址和默认模型。</div>
+              </div>
+              <div class="field">
+                <label for="sProtocol">接口协议</label>
+                <select id="sProtocol" onchange="clearProviderSelection()">
+                  <option value="auto">自动探测</option>
+                  <option value="openai-chat">OpenAI Chat</option>
+                  <option value="openai-responses">OpenAI Responses</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Gemini</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sModel">模型名称</label>
+                <input id="sModel" placeholder="例如 deepseek-chat" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field field-wide">
+                <label for="sBase">Base URL</label>
+                <input id="sBase" placeholder="https://api.example.com/v1" autocomplete="url" spellcheck="false" oninput="clearProviderSelection()">
+              </div>
+              <div class="field field-wide">
+                <label for="sKey">API Key</label>
+                <div class="row-2">
+                  <input id="sKey" type="password" placeholder="仅在本次页面中使用" autocomplete="new-password" spellcheck="false">
+                  <button class="toggle" id="sKeyToggle" type="button" onclick="toggleKey('sKey', this)" aria-pressed="false">显示</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn-primary primary-action" id="btnTest" type="button" onclick="runTest()">开始测试调用</button>
+            <div class="quick-actions">
+              <button class="btn-secondary" id="btnFetchModels" type="button" onclick="fetchModels()">获取模型</button>
+              <button class="btn-secondary" id="balanceBtn" type="button" onclick="runBalance()">查询余额</button>
+              <button class="btn-secondary" type="button" onclick="pasteKey()">粘贴 Key</button>
+            </div>
+          </div>
+
+          <details class="advanced">
+            <summary>高级工具</summary>
+            <div class="advanced-content">
+              <div class="field" style="margin-top:14px;">
+                <label for="batchModels">批量模型测试（每行一个，最多 20 个）</label>
+                <textarea id="batchModels" rows="4" placeholder="model-a&#10;model-b&#10;model-c"></textarea>
+              </div>
+              <div class="btn-group" style="margin-top:10px;">
+                <button class="btn-secondary" id="btnBatchTest" type="button" onclick="runBatchTest()">运行批量测试</button>
+                <button class="btn-secondary" id="btnUserModels" type="button" onclick="fetchUserModels()">New API 用户模型</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="surface result-surface" aria-labelledby="quickResultTitle">
+        <div class="surface-head">
+          <div>
+            <div class="surface-title" id="quickResultTitle">测试结果</div>
+            <div class="surface-copy">状态、耗时、回复与原始响应会集中显示在这里</div>
+          </div>
+          <span class="step-badge">02 / RESULT</span>
+        </div>
+        <div class="result-body">
+          <div id="statsBar" class="stats-grid hidden">
+            <div class="stat-item"><span class="stat-label">单次测试</span><span class="stat-value" id="statTotal">0</span></div>
+            <div class="stat-item"><span class="stat-label">成功</span><span class="stat-value" id="statSuccess">0</span></div>
+            <div class="stat-item"><span class="stat-label">成功率</span><span class="stat-value" id="statRate">0%</span></div>
+            <div class="stat-item"><span class="stat-label">平均耗时</span><span class="stat-value" id="statAvg">—</span></div>
+          </div>
+          <div class="result-block" id="resultSimple" aria-live="polite">
+            <div class="empty-state">
+              <div><div class="empty-icon">↗</div><div class="empty-title">等待第一次测试</div><div class="empty-copy">完成左侧配置后开始调用。工具只会向你填写的目标服务器发送请求。</div></div>
+            </div>
+          </div>
+          <div class="result-block" id="batchOutput" aria-live="polite"></div>
+          <div class="result-block" id="balanceOutput" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 专业模式 -->
+  <div id="panelPro" class="hidden" role="tabpanel" aria-labelledby="tabPro">
+    <div class="panel-grid pro-grid">
+      <section class="surface" aria-labelledby="proEditorTitle">
+        <div class="surface-head">
+          <div><div class="surface-title" id="proEditorTitle">请求编辑器</div><div class="surface-copy">使用 {key} 与 {model} 作为安全占位符</div></div>
+          <span class="step-badge">REQUEST</span>
+        </div>
+        <div class="surface-body">
+          <div class="field-grid">
+            <div class="field">
+              <label for="pMethod">请求方法</label>
+              <select id="pMethod">
+                <option value="GET">GET</option><option value="POST" selected>POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option><option value="PATCH">PATCH</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pModel">模型占位值</label>
+              <input id="pModel" value="gpt-4o-mini" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field field-wide">
+              <label for="pUrl">完整 URL</label>
+              <input id="pUrl" placeholder="https://api.example.com/v1/chat/completions" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field field-wide">
+              <label for="pHeaders">Headers · JSON</label>
+              <textarea id="pHeaders" rows="4">{"Authorization": "Bearer {key}", "Content-Type": "application/json"}</textarea>
+            </div>
+            <div class="field field-wide">
+              <label for="pBody">Body · JSON 或模板文本</label>
+              <textarea id="pBody" rows="7">{"model": "{model}", "messages": [{"role": "user", "content": "hi"}]}</textarea>
+            </div>
+            <div class="field">
+              <label for="pExtract">响应提取路径</label>
+              <input id="pExtract" placeholder="choices.0.message.content" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="pKey2">API Key 占位值</label>
+              <div class="row-2">
+                <input id="pKey2" type="password" placeholder="仅替换 {key}" autocomplete="new-password" spellcheck="false">
+                <button class="toggle" id="pKey2Toggle" type="button" onclick="toggleKey('pKey2', this)" aria-pressed="false">显示</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn-primary primary-action" id="btnProTest" type="button" onclick="runProTest()">发送自定义请求</button>
+          <div class="hint" style="margin-top:10px;">出于安全考虑，专业模式不会访问本机、局域网或云元数据地址。</div>
+        </div>
+      </section>
+      <section class="surface result-surface" aria-labelledby="proResultTitle">
+        <div class="surface-head">
+          <div><div class="surface-title" id="proResultTitle">响应详情</div><div class="surface-copy">查看状态、提取值以及完整响应</div></div>
+          <span class="step-badge">RESPONSE</span>
+        </div>
+        <div class="result-body" id="resultPro" aria-live="polite">
+          <div class="empty-state"><div><div class="empty-icon">{ }</div><div class="empty-title">尚未发送请求</div><div class="empty-copy">填写请求地址和参数，响应内容会在这里展开。</div></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>浏览器 → 本地服务 → 目标 API · 配置档案不会保存密钥</footer>
+</div>
+
+<script>
+  let providers = [];
+  const activeRequests = new Set();
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+  function inputValue(id) {
+    const el = $(id);
+    return el ? String(el.value || '') : '';
+  }
+  function collectSecrets(extra) {
+    const values = Array.isArray(extra) ? extra.slice() : (extra ? [extra] : []);
+    values.push(inputValue('sKey'), inputValue('pKey2'));
+    return [...new Set(values.map(v => String(v || '')).filter(Boolean))];
+  }
+  function maskSecrets(value, extra) {
+    let out = String(value ?? '');
+    for (const secret of collectSecrets(extra)) out = out.split(secret).join('[已隐藏]');
+    return out;
+  }
+  function safe(value, extra) { return esc(maskSecrets(value, extra)); }
+  function stringifyValue(value) {
+    if (typeof value === 'string') return value;
+    try {
+      const json = JSON.stringify(value);
+      return json === undefined ? String(value) : json;
+    } catch (e) {
+      return String(value);
+    }
+  }
+  function responseMessage(data) {
+    if (!data || typeof data !== 'object') return '';
+    const nested = data.error;
+    if (typeof data.errorMessage === 'string' && data.errorMessage) return data.errorMessage;
+    if (typeof data.message === 'string' && data.message) return data.message;
+    if (typeof nested === 'string' && nested) return nested;
+    if (nested && typeof nested.message === 'string' && nested.message) return nested.message;
+    return '';
+  }
+  function responseError(status, data, raw, parsed) {
+    const detail = responseMessage(data) || (!parsed && raw ? raw.trim().slice(0, 240) : '');
+    let message = '本地服务返回 HTTP ' + status;
+    if (detail) message += '：' + detail;
+    const error = new Error(maskSecrets(message));
+    error.status = status;
+    return error;
+  }
+  async function api(path, body, method) {
+    const options = { method: method || (body === undefined ? 'GET' : 'POST') };
+    if (body !== undefined) {
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify(body);
+    }
+    let resp;
+    try {
+      resp = await fetch(path, options);
+    } catch (e) {
+      throw new Error('无法连接本地服务：' + (e.message || '网络错误'));
+    }
+    const raw = await resp.text();
+    let data = null;
+    let parsed = false;
+    if (raw.trim()) {
+      try { data = JSON.parse(raw); parsed = true; } catch (e) { parsed = false; }
+    }
+    if (!resp.ok) {
+      const isStructuredResult = parsed && data && typeof data === 'object' && data.ok === false &&
+        (data.classification || data.health || Array.isArray(data.attempts));
+      if (isStructuredResult) return data;
+      throw responseError(resp.status, data, raw, parsed);
+    }
+    if (!parsed) throw new Error('本地服务返回非 JSON 响应（HTTP ' + resp.status + '）：' + maskSecrets(raw.trim().slice(0, 240)));
+    if (!data || typeof data !== 'object') throw new Error('本地服务返回的 JSON 格式不符合预期（HTTP ' + resp.status + '）');
+    return data;
+  }
+
+  function switchTab(tab) {
+    const simple = tab === 'simple';
+    $('tabSimple').classList.toggle('active', simple);
+    $('tabPro').classList.toggle('active', !simple);
+    $('tabSimple').setAttribute('aria-selected', simple ? 'true' : 'false');
+    $('tabPro').setAttribute('aria-selected', simple ? 'false' : 'true');
+    $('tabSimple').tabIndex = simple ? 0 : -1;
+    $('tabPro').tabIndex = simple ? -1 : 0;
+    $('panelSimple').classList.toggle('hidden', !simple);
+    $('panelPro').classList.toggle('hidden', simple);
+  }
+
+  function initTabs() {
+    const tabs = [$('tabSimple'), $('tabPro')];
+    for (const tab of tabs) {
+      tab.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'ArrowLeft' || event.key === 'Home' ? tabs[0] : tabs[1];
+        switchTab(next === tabs[0] ? 'simple' : 'pro');
+        next.focus();
+      });
+    }
+    switchTab('simple');
+  }
+
+  function toggleKey(id, button) {
+    const i = $(id);
+    if (!i) return;
+    const visible = i.type === 'password';
+    i.type = visible ? 'text' : 'password';
+    if (button) {
+      button.textContent = visible ? '隐藏' : '显示';
+      button.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    }
+  }
+
+  function refreshProviderOptions() {
+    const sel = $('sProvider');
+    sel.textContent = '';
+    const manual = document.createElement('option');
+    manual.value = '';
+    manual.textContent = '-- 手动填写 --';
+    sel.appendChild(manual);
+    for (const p of providers) {
+      if (!p || p.id === undefined || p.id === null) continue;
+      const option = document.createElement('option');
+      option.value = String(p.id);
+      option.textContent = String(p.name || p.id) + ' [' + String(p.protocol || 'auto') + ']';
+      sel.appendChild(option);
+    }
+  }
+
+  async function loadProviders() {
+    try {
+      const data = await api('/api/providers', undefined, 'GET');
+      if (!Array.isArray(data.providers)) throw new Error('预设列表格式不正确');
+      providers = data.providers;
+      refreshProviderOptions();
+      updateProviderHint(null);
+    } catch (e) {
+      console.error('加载预设失败', e);
+      setResult('resultSimple', '<div class="tag tag-warn">⚠️ 无法加载 provider 预设：' + safe(e.message || e) + '</div>');
+    }
+  }
+
+  function updateProviderHint(provider) {
+    const hint = $('sProviderHint');
+    if (!hint) return;
+    hint.textContent = provider
+      ? (provider.description || '已载入该服务的协议、地址和默认模型。')
+      : '选择预设后会自动填入协议、地址和默认模型。';
+  }
+
+  function onProviderSelect() {
+    const p = providers.find(x => x.id === $('sProvider').value);
+    updateProviderHint(p || null);
+    if (!p) return;
+    $('sProtocol').value = String(p.protocol || 'auto');
+    $('sBase').value = String(p.baseUrl || '');
+    if (p.defaultModel) $('sModel').value = String(p.defaultModel);
+  }
+
+  function clearProviderSelection() {
+    if (!$('sProvider').value) return;
+    $('sProvider').value = '';
+    updateProviderHint(null);
+  }
+
+  function setResult(id, html) {
+    $(id).innerHTML = html;
+  }
+  function busy(id) {
+    setResult(id, '<span class="tag tag-info">⏳ 请求中...</span>');
+  }
+
+  function showRequestError(id, error, secrets) {
+    const message = error && error.message ? error.message : String(error || '未知错误');
+    setResult(id, '<div class="tag tag-err">❌ 请求失败</div><div class="result-line">' + safe(message, secrets) + '</div>');
+  }
+  async function requestWithFeedback(key, buttonId, resultId, task, onFinish, secrets) {
+    if (activeRequests.has(key)) return null;
+    activeRequests.add(key);
+    const button = buttonId ? $(buttonId) : null;
+    const originalText = button ? button.textContent : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = '⏳ 请求中...';
+      button.setAttribute('aria-busy', 'true');
+    }
+    if (resultId) busy(resultId);
+    let result = null;
+    try {
+      result = await task();
+      return result;
+    } catch (e) {
+      showRequestError(resultId, e, secrets);
+      return null;
+    } finally {
+      if (onFinish) {
+        try { onFinish(result); } catch (e) { console.error('完成请求后的处理失败', e); }
+      }
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+        button.removeAttribute('aria-busy');
+      }
+      activeRequests.delete(key);
+    }
+  }
+
+  function formatElapsed(ms) {
+    const n = Number(ms);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) + 'ms' : '未提供';
+  }
+  function renderResult(id, result, secrets) {
+    const r = result && typeof result === 'object' ? result : {};
+    const c = r.classification && typeof r.classification === 'object' ? r.classification : {
+      label: 'HTTP ' + (r.status === undefined || r.status === null ? '-' : r.status),
+      level: r.ok === true ? 'ok' : 'err'
+    };
+    const renderSecrets = Array.isArray(r.secrets) ? (secrets || []).concat(r.secrets) : secrets;
+    const icon = c.level === 'ok' ? '✅' : c.level === 'warn' ? '⚠️' : '❌';
+    const tagCls = c.level === 'ok' ? 'tag-ok' : c.level === 'warn' ? 'tag-warn' : 'tag-err';
+    const status = r.status === undefined || r.status === null ? '-' : r.status;
+    let html = '<div class="tag ' + tagCls + '">' + icon + ' ' + safe(c.label || '未知结果', renderSecrets) + '</div>';
+    html += '<div class="result-line"><span class="k">状态码:</span> <span class="v">' + safe(status, renderSecrets) + '</span> · 耗时 ' + safe(formatElapsed(r.elapsedMs), renderSecrets) + '</div>';
+    if (r.protocol) html += '<div class="result-line"><span class="k">协议:</span> <span class="v">' + safe(r.protocol, renderSecrets) + '</span></div>';
+    if (r.url) html += '<div class="result-line"><span class="k">URL:</span> <span class="v">' + safe(r.url, renderSecrets) + '</span></div>';
+    if (r.model) html += '<div class="result-line"><span class="k">模型:</span> <span class="v">' + safe(r.model, renderSecrets) + '</span></div>';
+    if (r.content !== undefined && r.content !== null && r.content !== '') {
+      html += '<div class="result-line"><span class="k">回复:</span> <span class="v">' + safe(stringifyValue(r.content).slice(0, 200), renderSecrets) + '</span></div>';
+    }
+    if (r.usage) html += '<div class="result-line"><span class="k">tokens:</span> <span class="v">' + safe(stringifyValue(r.usage), renderSecrets) + '</span></div>';
+    if (r.extracted !== undefined) html += '<div class="result-line"><span class="k">提取:</span> <span class="v">' + safe(stringifyValue(r.extracted), renderSecrets) + '</span></div>';
+    if (r.errorCode || r.errorType || r.errorMessage) {
+      const errorCode = [r.errorCode, r.errorType].filter(Boolean).join(' ');
+      if (errorCode) html += '<div class="result-line"><span class="k">报错码:</span> <span class="v">' + safe(errorCode, renderSecrets) + '</span></div>';
+      if (r.errorMessage) html += '<div class="result-line"><span class="k">报错:</span> <span class="v">' + safe(String(r.errorMessage).slice(0, 300), renderSecrets) + '</span></div>';
+    }
+    if (Array.isArray(r.attempts) && r.attempts.length) {
+      html += '<div class="result-line"><span class="k">尝试路径:</span></div>';
+      for (const a of r.attempts) {
+        html += '<div class="result-line" style="font-size:12px;color:#64748b;">· ' + safe(a && a.protocol, renderSecrets) + ' → ' + safe(a && a.url, renderSecrets) + ' → ' + safe(a && a.status === undefined ? '-' : a.status, renderSecrets) + '</div>';
+      }
+    }
+    if (r.raw) html += '<details><summary>原始响应</summary><pre>' + safe(r.raw, renderSecrets) + '</pre></details>';
+    if (r.rawJson !== undefined && r.rawJson !== null) {
+      html += '<details><summary>解析后的 JSON</summary><pre>' + safe(stringifyValue(r.rawJson), renderSecrets) + '</pre></details>';
+    }
+    setResult(id, html);
+  }
+
+  function simpleFields() {
+    return {
+      providerId: inputValue('sProvider').trim(),
+      baseUrl: inputValue('sBase').trim(),
+      apiKey: inputValue('sKey').trim(),
+    };
+  }
+  function renderModelList(id, models, prefix, secrets) {
+    const list = Array.isArray(models) ? models.map(m => String(m)).filter(Boolean) : [];
+    let html = '<div class="tag tag-ok">✅ ' + safe(prefix) + ' (' + list.length + ' 个)</div>';
+    html += list.map(name => '<span class="model-item"><span class="model-name" title="' + safe(name, secrets) + '">' + safe(truncateModel(name), secrets) + '</span><button type="button" class="model-copy" onclick="copyModel(this)" data-name="' + safe(name, secrets) + '">📋</button></span>').join('');
+    setResult(id, html);
+  }
+  async function runTest() {
+    const fields = simpleFields();
+    const secrets = [fields.apiKey];
+    const r = await requestWithFeedback('simple-test', 'btnTest', 'resultSimple', () => api('/api/test', {
+      ...fields,
+      protocol: inputValue('sProtocol'),
+      model: inputValue('sModel').trim(),
+      prompt: 'hi',
+    }), result => updateStats(result), secrets);
+    if (r) renderResult('resultSimple', r, secrets);
+  }
+
+  async function fetchModels() {
+    const fields = simpleFields();
+    const secrets = [fields.apiKey];
+    const r = await requestWithFeedback('model-list', 'btnFetchModels', 'resultSimple', () => api('/api/models', {
+      ...fields,
+      protocol: inputValue('sProtocol'),
+    }), null, secrets);
+    if (!r) return;
+    if (r.ok && Array.isArray(r.models) && r.models.length) renderModelList('resultSimple', r.models, '获取到', secrets);
+    else renderResult('resultSimple', r, secrets);
+  }
+
+  async function runProTest() {
+    const secrets = [inputValue('pKey2').trim()];
+    let headers = {};
+    try {
+      headers = JSON.parse(inputValue('pHeaders') || '{}');
+    } catch (e) {
+      setResult('resultPro', '<div class="tag tag-warn">⚠️ Headers 必须是有效 JSON</div>');
+      return;
+    }
+    if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+      setResult('resultPro', '<div class="tag tag-warn">⚠️ Headers 必须是 JSON 对象</div>');
+      return;
+    }
+    const bodyText = inputValue('pBody');
+    let body = null;
+    if (bodyText.trim()) {
+      try { body = JSON.parse(bodyText); } catch (e) { body = bodyText; }
+    }
+    const r = await requestWithFeedback('professional-test', 'btnProTest', 'resultPro', () => api('/api/pro-test', {
+      method: inputValue('pMethod'),
+      url: inputValue('pUrl').trim(),
+      headers,
+      body,
+      apiKey: secrets[0],
+      model: inputValue('pModel').trim(),
+      extractPath: inputValue('pExtract').trim() || undefined,
+    }), null, secrets);
+    if (r) renderResult('resultPro', r, secrets);
+  }
+
+  // ========== 配置档案 ==========
+  const PROFILES_KEY = 'api-probe-profiles-v1';
+  const PROFILE_SECRET_FIELDS = new Set(['apiKey', 'key', 'api_key', 'token', 'secret']);
+  function normalizeProfile(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const clean = {};
+    if (typeof raw.providerId === 'string') clean.providerId = raw.providerId;
+    if (typeof raw.protocol === 'string') clean.protocol = raw.protocol;
+    if (typeof raw.baseUrl === 'string') clean.baseUrl = raw.baseUrl.trim();
+    if (typeof raw.model === 'string') clean.model = raw.model.trim();
+    return clean;
+  }
+  function getProfiles() {
+    let parsed;
+    try { parsed = JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}'); } catch (e) { return Object.create(null); }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return Object.create(null);
+    const clean = Object.create(null);
+    let migrated = false;
+    for (const name of Object.keys(parsed)) {
+      const raw = parsed[name];
+      const profile = normalizeProfile(raw);
+      if (!profile) { migrated = true; continue; }
+      if (Object.keys(raw).some(key => PROFILE_SECRET_FIELDS.has(key))) migrated = true;
+      clean[name] = profile;
+    }
+    if (migrated) {
+      try { localStorage.setItem(PROFILES_KEY, JSON.stringify(clean)); }
+      catch (e) { console.warn('无法清除旧档案中的敏感字段'); }
+    }
+    return clean;
+  }
+  function setProfiles(p) {
+    try {
+      localStorage.setItem(PROFILES_KEY, JSON.stringify(p));
+    } catch (e) {
+      throw new Error('无法保存档案，可能是浏览器存储不可用');
+    }
+  }
+  function refreshProfiles() {
+    const ps = getProfiles();
+    const names = Object.keys(ps).sort();
+    const cur = $('profileSelect').value;
+    const sel = $('profileSelect');
+    sel.textContent = '';
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = '选择档案...';
+    sel.appendChild(empty);
+    for (const name of names) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      sel.appendChild(option);
+    }
+    if (names.includes(cur)) $('profileSelect').value = cur;
+  }
+  function currentForm() {
+    return {
+      providerId: inputValue('sProvider').trim(),
+      protocol: inputValue('sProtocol'),
+      baseUrl: inputValue('sBase').trim(),
+      model: inputValue('sModel').trim(),
+    };
+  }
+  function saveProfile() {
+    const rawName = prompt('给这个配置档案起个名字');
+    const name = rawName ? rawName.trim() : '';
+    if (!name) return;
+    try {
+      const ps = getProfiles();
+      ps[name] = currentForm();
+      setProfiles(ps);
+      refreshProfiles();
+      $('profileSelect').value = name;
+      setResult('resultSimple', '<div class="tag tag-info">💾 已保存档案「' + safe(name) + '」（不保存 API Key）</div>');
+    } catch (e) {
+      setResult('resultSimple', '<div class="tag tag-err">❌ ' + safe(e.message || e) + '</div>');
+    }
+  }
+  function deleteProfile() {
+    const name = $('profileSelect').value;
+    if (!name) return;
+    try {
+      const ps = getProfiles();
+      delete ps[name];
+      setProfiles(ps);
+      refreshProfiles();
+      setResult('resultSimple', '<div class="tag tag-warn">🗑 已删除档案「' + safe(name) + '」</div>');
+    } catch (e) {
+      setResult('resultSimple', '<div class="tag tag-err">❌ ' + safe(e.message || e) + '</div>');
+    }
+  }
+  function onSelectProfile() {
+    const name = $('profileSelect').value;
+    if (!name) return;
+    const p = getProfiles()[name];
+    if (!p) return;
+    $('sProtocol').value = p.protocol || 'auto';
+    $('sBase').value = p.baseUrl || '';
+    $('sProvider').value = p.providerId || '';
+    updateProviderHint(providers.find(item => item.id === $('sProvider').value) || null);
+    $('sKey').value = '';
+    $('sKey').type = 'password';
+    $('sKeyToggle').textContent = '显示';
+    $('sKeyToggle').setAttribute('aria-pressed', 'false');
+    $('sModel').value = p.model || '';
+    setResult('resultSimple', '<div class="tag tag-info">📂 已加载档案「' + safe(name) + '」（请重新填写 API Key，档案不保存密钥）</div>');
+  }
+
+  // ========== 模型复制 ==========
+  function truncateModel(name, max) {
+    max = max || 20;
+    const chars = Array.from(String(name));
+    if (chars.length <= max) return name;
+    const keep = max - 3;
+    const lead = Math.ceil(keep / 2), trail = keep - lead;
+    return chars.slice(0, lead).join('') + '...' + chars.slice(-trail).join('');
+  }
+  function copyModel(btn) {
+    const name = btn.getAttribute('data-name') || '';
+    const done = () => { const old = btn.textContent; btn.textContent = '✓'; setTimeout(() => { btn.textContent = old; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(name).then(done).catch(() => { });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = name; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  }
+
+  // ========== 统计面板 ==========
+  let stats = { total: 0, success: 0, totalMs: 0, latencyCount: 0 };
+  function updateStats(result) {
+    stats.total++;
+    if (result && result.ok === true) stats.success++;
+    const elapsed = result ? Number(result.elapsedMs) : NaN;
+    if (Number.isFinite(elapsed) && elapsed >= 0) {
+      stats.totalMs += elapsed;
+      stats.latencyCount++;
+    }
+    $('statTotal').textContent = stats.total;
+    $('statSuccess').textContent = stats.success;
+    $('statRate').textContent = Math.round((stats.success / stats.total) * 100) + '%';
+    $('statAvg').textContent = stats.latencyCount ? Math.round(stats.totalMs / stats.latencyCount) + 'ms' : '—';
+    $('statsBar').classList.remove('hidden');
+    $('statsBar').style.display = 'grid';
+  }
+
+  // ========== 批量测试 ==========
+  async function runBatchTest() {
+    const models = inputValue('batchModels').split('\n').map(s => s.trim()).filter(Boolean);
+    if (!models.length) { setResult('batchOutput', '<div class="tag tag-warn">⚠️ 请输入至少一个模型</div>'); return; }
+    const fields = simpleFields();
+    const secrets = [fields.apiKey];
+    const r = await requestWithFeedback('batch-test', 'btnBatchTest', 'batchOutput', () => api('/api/batch-test', {
+      ...fields,
+      protocol: inputValue('sProtocol'),
+      models,
+      prompt: 'hi',
+    }), null, secrets);
+    if (!r) return;
+    if (!r.ok || !Array.isArray(r.results)) { renderResult('batchOutput', r, secrets); return; }
+    let html = '<div class="tag tag-ok">✅ 批量测试完成 (' + r.results.length + ' 个)</div>';
+    html += r.results.map(item => {
+      const icon = item && item.ok ? '✅' : '❌';
+      const status = item && item.status !== undefined && item.status !== null ? item.status : '-';
+      return '<div class="result-line">' + icon + ' <b>' + safe(item && item.model, secrets) + '</b> [' + safe(item && item.protocol, secrets) + '] HTTP ' + safe(status, secrets) + ' · ' + safe(formatElapsed(item && item.elapsedMs), secrets) +
+        (item && item.errorMessage ? '<br><span style="color:#fca5a5;font-size:12px;">' + safe(String(item.errorMessage).slice(0, 200), secrets) + '</span>' : '') + '</div>';
+    }).join('');
+    setResult('batchOutput', html);
+  }
+
+  // ========== 用户模型 (New API) ==========
+  async function fetchUserModels() {
+    const fields = simpleFields();
+    const secrets = [fields.apiKey];
+    const r = await requestWithFeedback('user-models', 'btnUserModels', 'resultSimple', () => api('/api/user-models', fields), null, secrets);
+    if (!r) return;
+    if (r.ok && Array.isArray(r.models) && r.models.length) renderModelList('resultSimple', r.models, '用户模型 · 来源: ' + String(r.source || '未知'), secrets);
+    else setResult('resultSimple', '<div class="tag tag-warn">⚠️ ' + safe(r.errorMessage || '获取失败', secrets) + '</div>');
+  }
+
+  // ========== 余额查询 ==========
+  async function runBalance() {
+    const fields = simpleFields();
+    const secrets = [fields.apiKey];
+    const r = await requestWithFeedback('balance', 'balanceBtn', 'balanceOutput', () => api('/api/balance', {
+      baseUrl: fields.baseUrl,
+      apiKey: fields.apiKey,
+    }), null, secrets);
+    if (!r) return;
+    const h = r.health || {};
+    const healthCls = h.status === 'healthy' ? 'tag-ok' : h.status === 'warning' ? 'tag-warn' : h.status === 'error' ? 'tag-err' : 'tag-info';
+    const healthIcon = h.status === 'healthy' ? '✅' : h.status === 'warning' ? '⚠️' : h.status === 'error' ? '❌' : '❓';
+    let html = '<div class="tag ' + healthCls + '">' + healthIcon + ' 余额查询 [' + safe(r.platform || '未知', secrets) + '] ' + safe(h.message || '', secrets) + '</div>';
+    if (r.ok) {
+      if (r.balance !== null && r.balance !== undefined) html += '<div class="result-line"><span class="k">额度:</span> <span class="v" style="font-size:18px;font-weight:bold;">' + safe(r.balance, secrets) + '</span></div>';
+      if (r.used !== null && r.used !== undefined) html += '<div class="result-line"><span class="k">已用:</span> <span class="v">' + safe(r.used, secrets) + '</span></div>';
+      if (r.remaining !== null && r.remaining !== undefined) html += '<div class="result-line"><span class="k">剩余:</span> <span class="v">' + safe(r.remaining, secrets) + '</span></div>';
+      if (r.price !== null && r.price !== undefined) html += '<div class="result-line"><span class="k">价格:</span> <span class="v">' + safe(r.price, secrets) + '</span></div>';
+      if (r.tokenName) html += '<div class="result-line"><span class="k">Token:</span> <span class="v">' + safe(r.tokenName, secrets) + '</span></div>';
+      if (r.neverExpires) html += '<div class="result-line"><span class="k">到期:</span> <span class="v">永不过期</span></div>';
+      else if (r.expiresAt) html += '<div class="result-line"><span class="k">到期:</span> <span class="v">' + safe(r.expiresAt, secrets) + '</span></div>';
+    } else if (r.error) {
+      html += '<div class="result-line" style="color:#fca5a5;">' + safe(r.error.message || '查询失败', secrets) + '</div>';
+    }
+    if (Array.isArray(r.attempts) && r.attempts.length) {
+      html += '<details><summary>探测路径</summary><pre>' + safe(r.attempts.map(a => a.path + ' -> ' + (a.status || '超时/网络')).join('\n'), secrets) + '</pre></details>';
+    }
+    setResult('balanceOutput', html);
+  }
+
+  // ========== 粘贴 Key ==========
+  function pasteKey() {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(t => { $('sKey').value = (t || '').trim(); }).catch(() => { setResult('resultSimple', '<div class="tag tag-warn">⚠️ 无法读取剪贴板，请手动粘贴</div>'); });
+    } else {
+      setResult('resultSimple', '<div class="tag tag-warn">⚠️ 浏览器不支持剪贴板读取，请手动粘贴</div>');
+    }
+  }
+
+  // 初始化
+  initTabs();
+  loadProviders();
+  refreshProfiles();
+</script>
+</body>
+</html>
