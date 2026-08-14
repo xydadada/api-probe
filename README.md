@@ -1,6 +1,14 @@
 # API Probe - 多协议 API 测活工具
 
+<p align="center">
+  <img src="docs/api-probe-social-preview.jpg" alt="API Probe 多协议 API 测活与诊断" width="100%">
+</p>
+
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
+
 [![CI](https://github.com/xydadada/api-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/xydadada/api-probe/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/xydadada/api-probe)](https://github.com/xydadada/api-probe/releases/latest)
+[![GitHub downloads](https://img.shields.io/github/downloads/xydadada/api-probe/total?label=downloads)](https://github.com/xydadada/api-probe/releases)
 [![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -14,7 +22,31 @@
 - API Key 不写入配置档案，错误结果自动脱敏；本地入口包含跨站、SSRF 和资源限制防护。
 - 无第三方运行时依赖，下载后使用 Node.js 即可运行。
 
+## 为什么选择 API Probe
+
+| 能力 | API Probe | 常见单接口测试页 |
+|---|:---:|:---:|
+| OpenAI Chat / Responses | ✅ | 通常仅 Chat |
+| Anthropic / Gemini | ✅ | 通常不支持 |
+| 本地 UI + CLI + JSON | ✅ | 通常仅网页 |
+| 模型列表 / 批量测活 / 余额查询 | ✅ | 部分支持 |
+| 自定义 Method、Header、Body、解析路径 | ✅ | ❌ |
+| Key 不持久化、响应脱敏、重定向保护 | ✅ | 不一定 |
+| SSRF、跨站请求、请求体与并发限制 | ✅ | 不一定 |
+
+适合排查“Key 是否有效”“Base URL 是否正确”“模型名是否存在”“中转站实现了哪种兼容协议”，也适合作为自动化脚本中的轻量诊断命令。
+
 ## 快速开始
+
+### 直接下载
+
+[下载最新版完整 ZIP](https://github.com/xydadada/api-probe/releases/latest/download/api-probe-portable.zip)（仍需 Node.js 18+），解压后 Windows 可双击 `启动.bat`。
+
+也可以不克隆仓库，直接通过 GitHub 运行：
+
+```bash
+npx --yes github:xydadada/api-probe --serve
+```
 
 ### 方式一：图形界面（推荐）
 
@@ -70,6 +102,20 @@ node api-probe.mjs --list --json
 # 专业模式：自定义请求
 node api-probe.mjs --pro-test --method POST --url "https://xxx/v1/chat/completions" --headers '{"Authorization":"Bearer {key}"}' --body '{"model":"{model}","messages":[]}' --key2 sk-xxx --model2 gpt-4o-mini
 ```
+
+### 环境变量
+
+CLI 支持 `API_PROBE_BASE_URL`、`API_PROBE_API_KEY`、`API_PROBE_PROTOCOL` 和 `API_PROBE_MODEL`，并兼容 `OPENAI_BASE_URL` / `OPENAI_API_KEY` 回退。优先级为：显式命令行参数 > `--provider` 预设 > `API_PROBE_*` > `OPENAI_*`。
+
+```powershell
+$env:API_PROBE_BASE_URL = 'https://api.example.com/v1'
+$env:API_PROBE_API_KEY = '<API_KEY>'
+$env:API_PROBE_PROTOCOL = 'openai-chat'
+$env:API_PROBE_MODEL = 'example-model'
+node api-probe.mjs --json
+```
+
+环境变量可以避免把 Key 直接写进命令历史，但仍应使用短期或最小权限凭据，并避免将环境信息复制到公开日志。
 
 ## 支持的协议
 
@@ -149,6 +195,20 @@ node api-probe.mjs --pro-test --method POST --url "https://xxx/v1/chat/completio
 - **Body**：JSON 或模板字符串，支持占位符
 - **解析规则**：点路径提取，如 `choices.0.message.content`
 
+## GitHub Actions 集成
+
+仓库根目录提供可复用的复合 Action，可在 CI 中检查 LLM 端点。它会发起真实请求，可能消耗额度；API Key 应始终来自 GitHub Secret。
+
+```yaml
+- name: Probe LLM endpoint
+  uses: xydadada/api-probe@v1.1.0
+  with:
+    base-url: https://api.example.com/v1
+    api-key: ${{ secrets.LLM_API_KEY }}
+    protocol: openai-chat
+    model: example-model
+```
+
 ## 报错分类
 
 | 状态码 | 含义 |
@@ -179,6 +239,7 @@ node api-probe.mjs --pro-test --method POST --url "https://xxx/v1/chat/completio
 ```
 api-probe/
 ├── .github/workflows/ # GitHub Actions 离线回归
+├── action.yml         # 可复用的端点测活 GitHub Action
 ├── api-probe.mjs      # 核心引擎 + CLI + 本地服务
 ├── package.json       # npm 启动、测试与检查命令
 ├── providers.json     # 可编辑的 provider 预设库（18 家）
@@ -203,10 +264,12 @@ npm run check # 语法检查 + 完整离线回归
 
 ## 参与贡献
 
-欢迎提交 Issue 或 Pull Request。修改核心逻辑、前端或 provider 预设后，请先运行 `npm run check`；请勿在 Issue、日志、截图或测试文件中提交真实 API Key。
+欢迎提交 Issue、Discussion 或 Pull Request。详细流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，社区行为规范见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。修改核心逻辑、前端或 provider 预设后，请先运行 `npm run check`；请勿在 Issue、日志、截图或测试文件中提交真实 API Key。
 
 安全问题请按照 [SECURITY.md](SECURITY.md) 中的方式报告，不要在公开 Issue 中披露尚未修复的漏洞。
 
 ## 许可证
 
 本项目使用 [MIT License](LICENSE)。
+
+如果 API Probe 帮你快速定位了接口问题，欢迎点一个 Star，让更多需要排查 LLM API 的人找到它。

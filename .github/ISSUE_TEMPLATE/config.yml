@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（私下报告）
+    url: https://github.com/xydadada/api-probe/security/advisories/new
+    about: 请使用 Security 页私密报告漏洞；不要在公开 Issue 中粘贴 API Key、访问令牌、私有地址或其他秘密。

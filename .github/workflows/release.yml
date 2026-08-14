@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run checks
+        run: npm run check
+
+      - name: Verify tag matches package version
+        id: package_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_version="$(node -p "require('./package.json').version")"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [[ "$package_version" != "$tag_version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $package_version" >&2
+            exit 1
+          fi
+          echo "version=$package_version" >> "$GITHUB_OUTPUT"
+
+      - name: Build versioned ZIP
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.package_version.outputs.version }}"
+          archive="api-probe-portable.zip"
+          staging="api-probe-${version}"
+
+          mkdir -p "$staging/public"
+          cp api-probe.mjs package.json providers.json README.md README.en.md CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE SECURITY.md "启动.bat" "$staging/"
+          cp -R public/. "$staging/public/"
+          zip -q -r -9 "$archive" "$staging"
+
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ZIP to the matching Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: API Probe ${{ github.ref_name }}
+          files: ${{ steps.archive.outputs.archive }}
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          generate_release_notes: true

@@ -12,6 +12,7 @@ import {
   probeBalance,
   runProTest,
   runSimpleTest,
+  resolveCliConfig,
   sendRaw,
   startServer,
 } from '../api-probe.mjs';
@@ -335,4 +336,83 @@ test('CLI JSON listing is parseable and invalid ports fail cleanly', () => {
   const invalidPort = spawnSync(process.execPath, [cli, '--serve', '--port', '0'], { encoding: 'utf8' });
   assert.equal(invalidPort.status, 1);
   assert.match(invalidPort.stderr, /端口/);
+});
+
+test('CLI configuration gives arguments priority over provider and environment variables', () => {
+  const env = {
+    API_PROBE_BASE_URL: 'https://api-probe.example/v1',
+    OPENAI_BASE_URL: 'https://openai.example/v1',
+    API_PROBE_API_KEY: 'api-probe-secret-key',
+    OPENAI_API_KEY: 'openai-secret-key',
+    API_PROBE_PROTOCOL: 'anthropic',
+    API_PROBE_MODEL: 'api-probe-model',
+  };
+  const provider = {
+    baseUrl: 'https://provider.example/v1',
+    protocol: 'provider-protocol',
+    defaultModel: 'provider-model',
+    apiKey: 'provider-key-must-be-ignored',
+  };
+
+  assert.deepEqual(resolveCliConfig([], env, provider), {
+    baseUrl: 'https://provider.example/v1',
+    apiKey: 'api-probe-secret-key',
+    protocol: 'provider-protocol',
+    model: 'provider-model',
+  });
+  assert.deepEqual(resolveCliConfig([
+    '--base', 'https://argument.example/v1',
+    '--key', 'argument-secret-key',
+    '--type', 'gemini',
+    '--model', 'argument-model',
+  ], env, provider), {
+    baseUrl: 'https://argument.example/v1',
+    apiKey: 'argument-secret-key',
+    protocol: 'gemini',
+    model: 'argument-model',
+  });
+  assert.deepEqual(resolveCliConfig([], {
+    OPENAI_BASE_URL: 'https://openai-fallback.example/v1',
+    OPENAI_API_KEY: 'openai-fallback-key',
+  }, provider), {
+    baseUrl: 'https://provider.example/v1',
+    apiKey: 'openai-fallback-key',
+    protocol: 'provider-protocol',
+    model: 'provider-model',
+  });
+});
+
+test('CLI environment configuration works without network access and never prints API keys', () => {
+  const cli = fileURLToPath(new URL('../api-probe.mjs', import.meta.url));
+  const envKey = 'env-cli-secret-key-1234';
+  const argumentKey = 'argument-cli-secret-key-5678';
+  const env = {
+    ...process.env,
+    API_PROBE_BASE_URL: 'https://offline.invalid/v1',
+    API_PROBE_API_KEY: envKey,
+    API_PROBE_PROTOCOL: 'env-invalid-protocol',
+    API_PROBE_MODEL: 'env-model',
+    OPENAI_BASE_URL: 'https://openai-fallback.invalid/v1',
+    OPENAI_API_KEY: 'openai-fallback-key',
+  };
+
+  const fromEnv = spawnSync(process.execPath, [cli, '--json'], { env, encoding: 'utf8' });
+  const envOutput = `${fromEnv.stdout}\n${fromEnv.stderr}`;
+  assert.equal(fromEnv.status, 1);
+  assert.match(fromEnv.stdout, /env-invalid-protocol/);
+  assert.equal(envOutput.includes(envKey), false);
+
+  const fromArguments = spawnSync(process.execPath, [
+    cli, '--json',
+    '--base', 'https://argument.invalid/v1',
+    '--key', argumentKey,
+    '--type', 'argument-invalid-protocol',
+    '--model', 'argument-model',
+  ], { env, encoding: 'utf8' });
+  const argumentOutput = `${fromArguments.stdout}\n${fromArguments.stderr}`;
+  assert.equal(fromArguments.status, 1);
+  assert.match(fromArguments.stdout, /argument-invalid-protocol/);
+  assert.equal(argumentOutput.includes('env-invalid-protocol'), false);
+  assert.equal(argumentOutput.includes(envKey), false);
+  assert.equal(argumentOutput.includes(argumentKey), false);
 });

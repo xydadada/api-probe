@@ -1,13 +1,52 @@
 {
   "name": "api-probe",
-  "version": "1.0.0",
-  "private": true,
-  "description": "本地运行的多协议大模型 API 测活与兼容性诊断工具",
+  "version": "1.1.0",
+  "description": "Local multi-protocol LLM API tester for OpenAI-compatible, Anthropic, and Gemini endpoints",
+  "license": "MIT",
   "type": "module",
+  "bin": {
+    "api-probe": "./api-probe.mjs"
+  },
+  "files": [
+    "api-probe.mjs",
+    "providers.json",
+    "public/",
+    "启动.bat",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
   "scripts": {
     "start": "node api-probe.mjs --serve",
     "test": "node --test tests/api-probe.test.mjs",
     "check": "node --check api-probe.mjs && node --test tests/api-probe.test.mjs"
+  },
+  "keywords": [
+    "api",
+    "api-probe",
+    "api-testing",
+    "llm",
+    "openai-compatible",
+    "anthropic",
+    "gemini",
+    "cli",
+    "diagnostics",
+    "openai-api",
+    "llm-api",
+    "endpoint-tester",
+    "api-debugging",
+    "openrouter",
+    "ollama"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xydadada/api-probe.git"
+  },
+  "homepage": "https://github.com/xydadada/api-probe#readme",
+  "bugs": {
+    "url": "https://github.com/xydadada/api-probe/issues"
   },
   "engines": {
     "node": ">=18"

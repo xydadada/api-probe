@@ -1,0 +1,39 @@
+name: API Probe
+description: Test an OpenAI-compatible, Anthropic, or Gemini endpoint from GitHub Actions
+author: xydadada
+
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  base-url:
+    description: API base URL
+    required: true
+  api-key:
+    description: API key; pass a GitHub Actions secret
+    required: false
+  protocol:
+    description: openai-chat, openai-responses, anthropic, gemini, or auto
+    required: false
+    default: auto
+  model:
+    description: Model identifier to probe
+    required: true
+  prompt:
+    description: Minimal prompt sent by the probe
+    required: false
+    default: ping
+
+runs:
+  using: composite
+  steps:
+    - name: Probe LLM endpoint
+      shell: bash
+      env:
+        API_PROBE_BASE_URL: ${{ inputs.base-url }}
+        API_PROBE_API_KEY: ${{ inputs.api-key }}
+        API_PROBE_PROTOCOL: ${{ inputs.protocol }}
+        API_PROBE_MODEL: ${{ inputs.model }}
+        API_PROBE_ACTION_PROMPT: ${{ inputs.prompt }}
+      run: node "$GITHUB_ACTION_PATH/api-probe.mjs" --prompt "$API_PROBE_ACTION_PROMPT" --json

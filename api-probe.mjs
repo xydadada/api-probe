@@ -1069,6 +1069,12 @@ function printHelp() {
     '  --json                 输出 JSON',
     '  --serve                启动本地 UI 服务',
     '  --port <n>             服务端口(默认 8765)',
+    '',
+    '环境变量(命令行参数优先):',
+    '  API_PROBE_BASE_URL     base url(回退 OPENAI_BASE_URL)',
+    '  API_PROBE_API_KEY      API key(回退 OPENAI_API_KEY)',
+    '  API_PROBE_PROTOCOL     协议',
+    '  API_PROBE_MODEL        模型名',
     ''
   ].join('\n'));
 }
@@ -1079,6 +1085,33 @@ function arg(args, name) {
 }
 function has(args, name) {
   return args.indexOf(name) >= 0;
+}
+
+function resolveCliConfig(args, env = process.env, provider = null) {
+  const cliArgs = Array.isArray(args) ? args : [];
+  const environment = env && typeof env === 'object' ? env : {};
+  const environmentValue = (envNames) => {
+    for (const name of envNames) {
+      const candidate = environment[name];
+      if (typeof candidate === 'string' && candidate.trim() !== '') return candidate;
+    }
+    return null;
+  };
+  const value = (option, providerField, envNames) => {
+    const explicit = arg(cliArgs, option);
+    if (explicit !== null) return explicit;
+    if (providerField && provider && provider[providerField] !== null && provider[providerField] !== undefined) {
+      return provider[providerField];
+    }
+    return environmentValue(envNames);
+  };
+
+  return {
+    baseUrl: value('--base', 'baseUrl', ['API_PROBE_BASE_URL', 'OPENAI_BASE_URL']),
+    apiKey: value('--key', null, ['API_PROBE_API_KEY', 'OPENAI_API_KEY']),
+    protocol: value('--type', 'protocol', ['API_PROBE_PROTOCOL']),
+    model: value('--model', 'defaultModel', ['API_PROBE_MODEL']),
+  };
 }
 
 async function main() {
@@ -1140,12 +1173,13 @@ async function main() {
     if (!provider) { console.error('未知 provider: ' + providerId + ' (用 --list 查看)'); process.exit(1); }
   }
   const providerNeedsKey = !(provider && provider.auth && provider.auth.type === 'none');
+  const cliConfig = resolveCliConfig(args, process.env, provider);
 
   if (has(args, '--models')) {
-    const base = arg(args, '--base') || (provider && provider.baseUrl);
-    const key = arg(args, '--key') || '';
+    const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
+    const key = cliConfig.apiKey ?? '';
     if (!base || (providerNeedsKey && !key)) { console.error('需要 --base 和 --key（或使用无认证 provider）'); process.exit(1); }
-    const r = await fetchModelList({ baseUrl: base, apiKey: key, protocol: arg(args, '--type') || (provider && provider.protocol) || 'openai-chat', auth: provider && provider.auth });
+    const r = await fetchModelList({ baseUrl: base, apiKey: key, protocol: cliConfig.protocol ?? (provider && provider.protocol) ?? 'openai-chat', auth: provider && provider.auth });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
     } else if (r.ok) {
@@ -1159,8 +1193,8 @@ async function main() {
   }
 
   if (has(args, '--balance')) {
-    const base = arg(args, '--base') || (provider && provider.baseUrl);
-    const key = arg(args, '--key');
+    const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
+    const key = cliConfig.apiKey;
     if (!base || !key) { console.error('需要 --base 和 --key'); process.exit(1); }
     const r = await probeBalance({ baseUrl: base, apiKey: key, userId: arg(args, '--userId') });
     if (asJson) {
@@ -1173,12 +1207,12 @@ async function main() {
   }
 
   if (has(args, '--batch')) {
-    const base = arg(args, '--base') || (provider && provider.baseUrl);
-    const key = arg(args, '--key') || '';
+    const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
+    const key = cliConfig.apiKey ?? '';
     const modelsArg = arg(args, '--batch-models');
     if (!base || (providerNeedsKey && !key) || !modelsArg) { console.error('需要 --base、--batch-models 和必要的 --key'); process.exit(1); }
     const models = modelsArg.split(',').map(s => s.trim()).filter(Boolean);
-    const type = arg(args, '--type') || (provider && provider.protocol) || 'auto';
+    const type = cliConfig.protocol ?? (provider && provider.protocol) ?? 'auto';
     const r = await runBatchTest({ protocol: type, baseUrl: base, apiKey: key, models, auth: provider && provider.auth });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
@@ -1194,8 +1228,8 @@ async function main() {
   }
 
   if (has(args, '--user-models')) {
-    const base = arg(args, '--base') || (provider && provider.baseUrl);
-    const key = arg(args, '--key');
+    const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
+    const key = cliConfig.apiKey;
     if (!base || !key) { console.error('需要 --base 和 --key'); process.exit(1); }
     const r = await fetchUserModels({ baseUrl: base, apiKey: key });
     if (asJson) {
@@ -1210,10 +1244,10 @@ async function main() {
     return;
   }
 
-  const base = arg(args, '--base') || (provider && provider.baseUrl) || '';
-  const key = arg(args, '--key') || '';
-  const type = arg(args, '--type') || (provider && provider.protocol) || 'auto';
-  const model = arg(args, '--model') || (provider && provider.defaultModel) || '';
+  const base = cliConfig.baseUrl ?? (provider && provider.baseUrl) ?? '';
+  const key = cliConfig.apiKey ?? '';
+  const type = cliConfig.protocol ?? (provider && provider.protocol) ?? 'auto';
+  const model = cliConfig.model ?? (provider && provider.defaultModel) ?? '';
   const prompt = arg(args, '--prompt') || 'hi';
 
   if (!base || (providerNeedsKey && !key)) {
@@ -1553,5 +1587,5 @@ export {
   loadProviders, buildAuthHeaders, buildRequest, sendRaw, extractResult, classifyStatus,
   maskSecret, sanitize, normBase, runSimpleTest, runProTest, extractByPath,
   fetchModelList, probeBalance, runBatchTest, fetchUserModels,
-  numberField, stringField, normalizeExpiresAt, parseBalanceRecord, startServer,
+  numberField, stringField, normalizeExpiresAt, parseBalanceRecord, resolveCliConfig, startServer,
 };

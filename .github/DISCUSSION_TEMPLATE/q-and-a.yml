@@ -1,0 +1,41 @@
+name: Q&A / 问答
+description: Ask for help using or extending API Probe / 询问 API Probe 的使用或扩展方法
+title: "[Q&A] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing Discussions first and include the smallest useful example. 请先搜索已有 Discussion，并提供最小且有用的示例。
+
+        **Never post real API keys, tokens, cookies, authorization headers, private endpoint addresses, or other secrets here. 不要在这里发布真实 API 密钥、令牌、Cookie、Authorization 请求头、私有接口地址或其他秘密。**
+  - type: textarea
+    id: question
+    attributes:
+      label: Question / 问题
+      description: What are you trying to do, and what do you expect? 你想完成什么，预期结果是什么？
+      placeholder: Ask one focused question. 请提出一个明确、聚焦的问题。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: Include OS, Node.js version, API Probe revision, and provider/protocol if relevant. 如相关，请填写系统、Node.js 版本、API Probe 版本或提交，以及 provider/协议。
+      placeholder: "Example / 示例: Windows 11; Node.js 20; openai-chat; commit abc1234"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and redacted output / 详情与脱敏输出
+      description: Share steps, expected/actual behavior, and redacted errors or logs. 请提供步骤、预期/实际行为，以及已脱敏的错误或日志。
+      placeholder: Remove keys, tokens, cookies, authorization values, private URLs, and personal data before posting. 发布前请删除密钥、令牌、Cookie、Authorization 值、私有 URL 和个人信息。
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check / 安全确认
+      options:
+        - label: I confirm this Discussion contains no real credentials or other secrets. 我确认本 Discussion 不包含真实凭据或其他秘密。
+          required: true
