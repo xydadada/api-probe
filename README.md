@@ -40,7 +40,7 @@
 
 ### 直接下载
 
-[下载最新版完整 ZIP](https://github.com/xydadada/api-probe/releases/latest/download/api-probe-portable.zip)（仍需 Node.js 18+），解压后 Windows 可双击 `启动.bat`。
+[下载最新版完整 ZIP](https://github.com/xydadada/api-probe/releases/latest/download/api-probe-portable.zip)（仍需 Node.js 18+），解压后 Windows 可双击 `启动.bat`。启动器会通过 PowerShell 7 以 UTF-8 显示中文。
 
 也可以不克隆仓库，直接通过 GitHub 运行：
 
@@ -53,7 +53,7 @@ npm 正式包也可直接运行：`npx api-probe --serve`。
 ### 方式一：图形界面（推荐）
 
 1. 下载仓库，或运行 `git clone https://github.com/xydadada/api-probe.git`
-2. 双击 **`启动.bat`**（需已安装 Node.js）
+2. 双击 **`启动.bat`**（需已安装 Node.js 和 PowerShell 7）
 3. 自动打开浏览器 `http://127.0.0.1:8765`
 4. 在**简洁模式**选预设或手动填 base url + key + 模型 → 点「测试调用」
 5. 或切到**专业模式**构造自定义请求
@@ -247,7 +247,8 @@ api-probe/
 ├── providers.json     # 可编辑的 provider 预设库（18 家）
 ├── public/index.html  # 图形化 UI（双模式 + 增强功能）
 ├── tests/             # 不访问真实 API 的离线回归测试
-├── 启动.bat            # Windows 双击启动
+├── 启动.bat            # Windows 双击入口（ASCII 兼容层）
+├── 启动.ps1            # Unicode 安全的 Windows 启动器
 └── README.md          # 本文件
 ```
 

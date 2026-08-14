@@ -54,7 +54,7 @@ npm start
 
 Open <http://127.0.0.1:8765> in your browser. The service listens on `127.0.0.1` by default and can be stopped with `Ctrl+C`.
 
-On Windows, you can also run `启动.bat` from the repository directory. It checks for Node.js, starts the service on port `8765`, and opens the browser after the local page becomes available.
+On Windows, you can also run `启动.bat` from the repository directory. It uses PowerShell 7 for Unicode-safe output, checks for Node.js, starts the service on port `8765`, and opens the browser after the local page becomes available.
 
 To choose another port:
 

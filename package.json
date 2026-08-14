@@ -13,6 +13,7 @@
     "providers.json",
     "public/",
     "启动.bat",
+    "启动.ps1",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
