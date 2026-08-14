@@ -8,6 +8,9 @@
 
 - 增加统一的 API Probe Logo、多尺寸 Windows 图标、网页 favicon 和品牌化 GitHub 预览图。
 - Windows 启动器改用 PowerShell 7 的 Unicode 输出，避免旧版 CMD 中文乱码。
+- 修复本地服务未提供 Logo 和 favicon 资源的问题，并增加 GET/HEAD、资源类型与方法限制测试。
+- 改进 CLI 缺少参数值时的解析，避免将后续 `--option` 误当成值。
+- 发布包现在包含品牌封面，并移除英文 README 中重复的旧图。
 
 ## [1.1.1] - 2026-08-14
 

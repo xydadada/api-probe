@@ -46,10 +46,11 @@ jobs:
           archive="api-probe-portable.zip"
           staging="api-probe-${version}"
 
-          mkdir -p "$staging/public" "$staging/bin"
+          mkdir -p "$staging/public" "$staging/bin" "$staging/docs"
           cp api-probe.mjs package.json providers.json README.md README.en.md CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE SECURITY.md "启动.bat" "启动.ps1" "$staging/"
           cp -R public/. "$staging/public/"
           cp -R bin/. "$staging/bin/"
+          cp docs/api-probe-social-preview-v2.jpg "$staging/docs/"
           zip -q -r -9 "$archive" "$staging"
 
           echo "archive=$archive" >> "$GITHUB_OUTPUT"

@@ -243,6 +243,67 @@ test('frontend branding assets exist and use valid image containers', () => {
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0]);
 });
 
+test('provider presets have unique IDs and supported protocol/auth values', () => {
+  const root = JSON.parse(fs.readFileSync(new URL('../providers.json', import.meta.url), 'utf8'));
+  assert.equal(root.version, 2);
+  assert.ok(Array.isArray(root.providers));
+  assert.ok(root.providers.length > 0);
+
+  const ids = root.providers.map(provider => provider.id);
+  assert.equal(new Set(ids).size, ids.length, 'provider IDs should be unique');
+  const protocols = new Set(['openai-chat', 'openai-responses', 'anthropic', 'gemini', 'auto']);
+  const authTypes = new Set(['bearer', 'x-api-key', 'api-key', 'x-goog-api-key', 'google-api-key', 'none', 'custom']);
+  for (const provider of root.providers) {
+    assert.ok(provider.id && provider.name, 'provider identity is required');
+    assert.ok(protocols.has(provider.protocol), provider.id + ' protocol');
+    assert.ok(provider.auth && authTypes.has(provider.auth.type), provider.id + ' auth');
+    if (provider.auth.type === 'custom') assert.ok(Array.isArray(provider.auth.headers), provider.id + ' custom auth headers');
+    const url = new URL(provider.baseUrl);
+    assert.ok(url.protocol === 'http:' || url.protocol === 'https:', provider.id + ' URL protocol');
+  }
+});
+
+test('local server serves branded assets with correct types and HEAD support', async () => {
+  const cases = [
+    ['/assets/api-probe-logo.png', 'image/png', [137, 80, 78, 71]],
+    ['/assets/favicon-64.png', 'image/png', [137, 80, 78, 71]],
+    ['/assets/api-probe.ico', 'image/x-icon', [0, 0, 1, 0]],
+    ['/favicon.ico', 'image/x-icon', [0, 0, 1, 0]],
+  ];
+  for (const [pathname, contentType, magic] of cases) {
+    const response = await fetch(apiOrigin + pathname);
+    assert.equal(response.status, 200, pathname);
+    assert.equal(response.headers.get('content-type'), contentType);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    assert.deepEqual([...bytes.subarray(0, 4)], magic);
+
+    const head = await fetch(apiOrigin + pathname, { method: 'HEAD' });
+    assert.equal(head.status, 200, pathname + ' HEAD');
+    assert.ok(Number(head.headers.get('content-length')) > 0);
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+  }
+});
+
+test('local page supports GET and HEAD but rejects state-changing methods', async () => {
+  const page = await fetch(apiOrigin + '/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /^text\/html/);
+  assert.match(await page.text(), /<title>API Probe/);
+
+  const head = await fetch(apiOrigin + '/', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.ok(Number(head.headers.get('content-length')) > 0);
+  assert.equal((await head.arrayBuffer()).byteLength, 0);
+
+  const post = await fetch(apiOrigin + '/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET, HEAD');
+});
+
 test('local API applies provider auth and never echoes the key', async () => {
   responseMode = 'valid';
   lastRequestHeaders = {};
@@ -401,6 +462,12 @@ test('CLI configuration gives arguments priority over provider and environment v
     apiKey: 'openai-fallback-key',
     protocol: 'provider-protocol',
     model: 'provider-model',
+  });
+  assert.deepEqual(resolveCliConfig(['--base', '--key', 'actual-key'], {}, null), {
+    baseUrl: null,
+    apiKey: 'actual-key',
+    protocol: null,
+    model: null,
   });
 });
 

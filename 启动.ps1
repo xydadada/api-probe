@@ -38,9 +38,20 @@ if ($ValidateOnly) {
 $url = 'http://127.0.0.1:8765/'
 $existingListener = Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue
 if ($existingListener) {
-    Write-Host 'API Probe 已在运行，正在打开页面…' -ForegroundColor Yellow
-    Start-Process $url
-    exit 0
+    try {
+        $existingPage = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2
+        if ($existingPage.StatusCode -eq 200 -and $existingPage.Content -match '<title>API Probe') {
+            Write-Host 'API Probe 已在运行，正在打开页面…' -ForegroundColor Yellow
+            Start-Process $url
+            exit 0
+        }
+    } catch {
+        # 端口存在监听器，但不是可访问的 API Probe 页面。
+    }
+    Write-Host '8765 端口已被其他程序占用，API Probe 未启动。' -ForegroundColor Red
+    Write-Host '请关闭占用该端口的程序后重试。'
+    Read-Host '按 Enter 键关闭窗口'
+    exit 1
 }
 
 Write-Host 'API Probe 正在启动…' -ForegroundColor Cyan

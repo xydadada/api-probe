@@ -627,7 +627,7 @@
   function renderModelList(id, models, prefix, secrets) {
     const list = Array.isArray(models) ? models.map(m => String(m)).filter(Boolean) : [];
     let html = '<div class="tag tag-ok">✅ ' + safe(prefix) + ' (' + list.length + ' 个)</div>';
-    html += list.map(name => '<span class="model-item"><span class="model-name" title="' + safe(name, secrets) + '">' + safe(truncateModel(name), secrets) + '</span><button type="button" class="model-copy" onclick="copyModel(this)" data-name="' + safe(name, secrets) + '">📋</button></span>').join('');
+    html += list.map(name => '<span class="model-item"><span class="model-name" title="' + safe(name, secrets) + '">' + safe(truncateModel(name), secrets) + '</span><button type="button" class="model-copy" onclick="copyModel(this)" data-name="' + safe(name, secrets) + '" aria-label="复制模型 ' + safe(name, secrets) + '" title="复制模型名">📋</button></span>').join('');
     setResult(id, html);
   }
   async function runTest() {

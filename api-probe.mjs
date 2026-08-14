@@ -1060,7 +1060,7 @@ function printHelp() {
     '  --batch                批量测试多个模型',
     '  --user-models          获取 New API 用户可用模型列表',
     '  --pro-test             专业模式: 自定义请求（禁止访问本机/内网地址）',
-    '  --method <m>           专业模式 HTTP 方法 (GET/POST/PUT/DELETE)',
+    '  --method <m>           专业模式 HTTP 方法 (GET/POST/PUT/PATCH/DELETE)',
     '  --url <u>              专业模式完整 URL',
     '  --headers "<json>"     专业模式请求头 (JSON)',
     '  --body "<json>"        专业模式请求体 (JSON)',
@@ -1081,7 +1081,9 @@ function printHelp() {
 
 function arg(args, name) {
   const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
+  if (i < 0 || i + 1 >= args.length) return null;
+  const value = args[i + 1];
+  return typeof value === 'string' && !value.startsWith('--') ? value : null;
 }
 function has(args, name) {
   return args.indexOf(name) >= 0;
@@ -1318,6 +1320,12 @@ function startServer(port) {
   const publicDir = path.join(__dirname, 'public');
   const providers = loadProviders();
   const apiPaths = new Set(['/api/providers', '/api/test', '/api/pro-test', '/api/models', '/api/balance', '/api/batch-test', '/api/user-models']);
+  const staticAssets = new Map([
+    ['/assets/api-probe-logo.png', { file: 'assets/api-probe-logo.png', type: 'image/png' }],
+    ['/assets/favicon-64.png', { file: 'assets/favicon-64.png', type: 'image/png' }],
+    ['/assets/api-probe.ico', { file: 'assets/api-probe.ico', type: 'image/x-icon' }],
+    ['/favicon.ico', { file: 'assets/api-probe.ico', type: 'image/x-icon' }],
+  ]);
   let activeOperations = 0;
 
   const resolveProbeInput = (body) => {
@@ -1528,23 +1536,46 @@ function startServer(port) {
         return sendJson({ ok: false, error: '请求方法不允许' }, 405);
       }
 
+      if (staticAssets.has(pathname)) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          return sendJson({ ok: false, error: '请求方法不允许' }, 405);
+        }
+        const asset = staticAssets.get(pathname);
+        const file = path.join(publicDir, asset.file);
+        if (!fs.existsSync(file)) return sendJson({ ok: false, error: '静态资源缺失' }, 500);
+        const stat = fs.statSync(file);
+        res.writeHead(200, {
+          'Content-Type': asset.type,
+          'Content-Length': stat.size,
+          'Cache-Control': 'public, max-age=3600',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (req.method === 'HEAD') return res.end();
+        return fs.createReadStream(file).pipe(res);
+      }
+
       if (pathname === '/' || pathname === '/index.html') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          return sendJson({ ok: false, error: '请求方法不允许' }, 405);
+        }
         const file = path.join(publicDir, 'index.html');
         if (fs.existsSync(file)) {
+          const content = fs.readFileSync(file);
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': content.length,
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff',
             'X-Frame-Options': 'DENY',
             'Referrer-Policy': 'no-referrer',
             'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
           });
-          return res.end(fs.readFileSync(file));
+          return res.end(req.method === 'HEAD' ? undefined : content);
         }
         return sendJson({ ok: false, error: '缺少 public/index.html' }, 500);
       }
-
-      if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
 
       return sendJson({ ok: false, error: 'Not Found' }, 404);
     } catch (e) {

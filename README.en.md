@@ -12,8 +12,6 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-![API Probe social preview](docs/api-probe-social-preview.jpg)
-
 > A local-first OpenAI-compatible API tester and LLM endpoint diagnostics tool for OpenAI Chat, OpenAI Responses, Anthropic, Gemini, and compatible gateways.
 
 API Probe sends a small, real request to the endpoint you choose, validates both the HTTP result and the expected response shape, and reports latency, usage, parsed content, raw responses, and actionable failure classifications. It includes a local web UI for interactive troubleshooting and a CLI for repeatable checks and automation.
