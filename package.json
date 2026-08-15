@@ -1,6 +1,6 @@
 {
   "name": "api-probe",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Local multi-protocol LLM API tester for OpenAI-compatible, Anthropic, and Gemini endpoints",
   "license": "MIT",
   "type": "module",
