@@ -7,6 +7,9 @@
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
 [![CI](https://github.com/xydadada/api-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/xydadada/api-probe/actions/workflows/ci.yml)
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-API%20Probe-2088FF?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/api-probe-llm-endpoint-health-check)
+[![npm](https://img.shields.io/npm/v/api-probe?logo=npm)](https://www.npmjs.com/package/api-probe)
+[![npm downloads](https://img.shields.io/npm/dm/api-probe?label=npm%20downloads)](https://www.npmjs.com/package/api-probe)
 [![GitHub release](https://img.shields.io/github/v/release/xydadada/api-probe)](https://github.com/xydadada/api-probe/releases/latest)
 [![GitHub downloads](https://img.shields.io/github/downloads/xydadada/api-probe/total?label=downloads)](https://github.com/xydadada/api-probe/releases)
 [![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
