@@ -203,12 +203,13 @@ node api-probe.mjs --json
 
 ```yaml
 - name: Probe LLM endpoint
-  uses: xydadada/api-probe@v1.1.0
+  uses: xydadada/api-probe@v1
   with:
     base-url: https://api.example.com/v1
     api-key: ${{ secrets.LLM_API_KEY }}
     protocol: openai-chat
     model: example-model
+    timeout-ms: '30000'
 ```
 
 ## 报错分类

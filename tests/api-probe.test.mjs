@@ -421,6 +421,15 @@ test('npm bin wrapper exposes the CLI help', () => {
   assert.equal(result.stderr, '');
 });
 
+test('GitHub Action metadata exposes stable CI inputs and invokes the local CLI', () => {
+  const metadata = fs.readFileSync(new URL('../action.yml', import.meta.url), 'utf8');
+  assert.match(metadata, /^name: API Probe - LLM Endpoint Health Check$/m);
+  assert.match(metadata, /^  timeout-ms:$/m);
+  assert.match(metadata, /API_PROBE_TIMEOUT_MS: \$\{\{ inputs\.timeout-ms \}\}/);
+  assert.match(metadata, /node "\$GITHUB_ACTION_PATH\/api-probe\.mjs"/);
+  assert.match(metadata, /--timeout "\$API_PROBE_TIMEOUT_MS" --json/);
+});
+
 test('CLI configuration gives arguments priority over provider and environment variables', () => {
   const env = {
     API_PROBE_BASE_URL: 'https://api-probe.example/v1',

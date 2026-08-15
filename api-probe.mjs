@@ -1067,6 +1067,7 @@ function printHelp() {
     '  --key2 <k>             专业模式 key(替换 {key} 占位符)',
     '  --model2 <m>           专业模式 model(替换 {model} 占位符)',
     '  --json                 输出 JSON',
+    '  --timeout <ms>         请求超时时间 (1-120000，默认 30000)',
     '  --serve                启动本地 UI 服务',
     '  --port <n>             服务端口(默认 8765)',
     '',
@@ -1120,6 +1121,7 @@ async function main() {
   const args = process.argv.slice(2);
   const providers = loadProviders();
   const asJson = has(args, '--json');
+  const timeoutMs = arg(args, '--timeout') ?? process.env.API_PROBE_TIMEOUT_MS;
 
   if (args.length === 0 || has(args, '--help') || has(args, '-h')) {
     printHelp();
@@ -1158,6 +1160,7 @@ async function main() {
       body: arg(args, '--body') || null,
       apiKey: arg(args, '--key2') || '',
       model: arg(args, '--model2') || '',
+      timeoutMs,
     });
     if (asJson) {
       console.log(JSON.stringify(result, null, 2));
@@ -1181,7 +1184,7 @@ async function main() {
     const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
     const key = cliConfig.apiKey ?? '';
     if (!base || (providerNeedsKey && !key)) { console.error('需要 --base 和 --key（或使用无认证 provider）'); process.exit(1); }
-    const r = await fetchModelList({ baseUrl: base, apiKey: key, protocol: cliConfig.protocol ?? (provider && provider.protocol) ?? 'openai-chat', auth: provider && provider.auth });
+    const r = await fetchModelList({ baseUrl: base, apiKey: key, protocol: cliConfig.protocol ?? (provider && provider.protocol) ?? 'openai-chat', auth: provider && provider.auth, timeoutMs });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
     } else if (r.ok) {
@@ -1198,7 +1201,7 @@ async function main() {
     const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
     const key = cliConfig.apiKey;
     if (!base || !key) { console.error('需要 --base 和 --key'); process.exit(1); }
-    const r = await probeBalance({ baseUrl: base, apiKey: key, userId: arg(args, '--userId') });
+    const r = await probeBalance({ baseUrl: base, apiKey: key, userId: arg(args, '--userId'), timeoutMs });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
     } else {
@@ -1215,7 +1218,7 @@ async function main() {
     if (!base || (providerNeedsKey && !key) || !modelsArg) { console.error('需要 --base、--batch-models 和必要的 --key'); process.exit(1); }
     const models = modelsArg.split(',').map(s => s.trim()).filter(Boolean);
     const type = cliConfig.protocol ?? (provider && provider.protocol) ?? 'auto';
-    const r = await runBatchTest({ protocol: type, baseUrl: base, apiKey: key, models, auth: provider && provider.auth });
+    const r = await runBatchTest({ protocol: type, baseUrl: base, apiKey: key, models, auth: provider && provider.auth, timeoutMs });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
     } else {
@@ -1233,7 +1236,7 @@ async function main() {
     const base = cliConfig.baseUrl ?? (provider && provider.baseUrl);
     const key = cliConfig.apiKey;
     if (!base || !key) { console.error('需要 --base 和 --key'); process.exit(1); }
-    const r = await fetchUserModels({ baseUrl: base, apiKey: key });
+    const r = await fetchUserModels({ baseUrl: base, apiKey: key, timeoutMs });
     if (asJson) {
       console.log(JSON.stringify(r, null, 2));
     } else if (r.ok) {
@@ -1257,7 +1260,7 @@ async function main() {
     process.exit(1);
   }
 
-  const result = await runSimpleTest({ protocol: type, baseUrl: base, apiKey: key, model, prompt, auth: provider && provider.auth });
+  const result = await runSimpleTest({ protocol: type, baseUrl: base, apiKey: key, model, prompt, auth: provider && provider.auth, timeoutMs });
   if (asJson) {
     console.log(JSON.stringify(result, null, 2));
   } else {

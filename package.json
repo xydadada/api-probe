@@ -40,6 +40,9 @@
     "llm-api",
     "endpoint-tester",
     "api-debugging",
+    "api-health-check",
+    "github-actions",
+    "health-check",
     "openrouter",
     "ollama"
   ],

@@ -1,5 +1,5 @@
-name: API Probe
-description: Test an OpenAI-compatible, Anthropic, or Gemini endpoint from GitHub Actions
+name: API Probe - LLM Endpoint Health Check
+description: Test OpenAI-compatible, Anthropic, and Gemini endpoints in CI
 author: xydadada
 
 branding:
@@ -24,6 +24,10 @@ inputs:
     description: Minimal prompt sent by the probe
     required: false
     default: ping
+  timeout-ms:
+    description: Request timeout in milliseconds (maximum 120000)
+    required: false
+    default: '30000'
 
 runs:
   using: composite
@@ -36,4 +40,5 @@ runs:
         API_PROBE_PROTOCOL: ${{ inputs.protocol }}
         API_PROBE_MODEL: ${{ inputs.model }}
         API_PROBE_ACTION_PROMPT: ${{ inputs.prompt }}
-      run: node "$GITHUB_ACTION_PATH/api-probe.mjs" --prompt "$API_PROBE_ACTION_PROMPT" --json
+        API_PROBE_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+      run: node "$GITHUB_ACTION_PATH/api-probe.mjs" --prompt "$API_PROBE_ACTION_PROMPT" --timeout "$API_PROBE_TIMEOUT_MS" --json

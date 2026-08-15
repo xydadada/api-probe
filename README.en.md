@@ -211,13 +211,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Probe the LLM endpoint
-        uses: xydadada/api-probe@v1.1.0
+        uses: xydadada/api-probe@v1
         with:
           base-url: https://api.example.com/v1
           api-key: ${{ secrets.LLM_API_KEY }}
           protocol: openai-chat
           model: my-model
           prompt: ping
+          timeout-ms: '30000'
 ```
 
 This action performs a real upstream model request and can consume provider quota or incur charges. Use a minimal prompt, a least-privilege key, and a workflow trigger that matches your cost and availability requirements.

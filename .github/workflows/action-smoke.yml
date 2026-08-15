@@ -1,0 +1,47 @@
+name: Action smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start offline OpenAI-compatible fixture
+        shell: bash
+        run: |
+          node tests/action-fixture.mjs > action-fixture.log 2>&1 &
+          echo $! > action-fixture.pid
+          for attempt in {1..20}; do
+            if grep -q "fixture ready" action-fixture.log; then exit 0; fi
+            sleep 0.25
+          done
+          cat action-fixture.log
+          exit 1
+      - name: Run API Probe action
+        uses: ./
+        with:
+          base-url: http://127.0.0.1:18765/v1
+          api-key: test-only-key
+          protocol: openai-chat
+          model: fixture-model
+          prompt: ping
+          timeout-ms: '5000'
+      - name: Stop fixture
+        if: always()
+        shell: bash
+        run: |
+          if [ -f action-fixture.pid ]; then kill "$(cat action-fixture.pid)" 2>/dev/null || true; fi
