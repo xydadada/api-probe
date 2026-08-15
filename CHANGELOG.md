@@ -2,6 +2,12 @@
 
 本文件记录 API Probe 的重要变更。
 
+## [1.2.1] - 2026-08-15
+
+### 修复
+
+- GitHub 工作流升级到 Node.js 24 运行时的 `actions/checkout@v7` 和 `actions/setup-node@v7`，消除已弃用 Node.js 20 Action 警告。
+
 ## [1.2.0] - 2026-08-15
 
 ### 改进
