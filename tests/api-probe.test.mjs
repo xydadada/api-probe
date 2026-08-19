@@ -255,12 +255,52 @@ test('provider presets have unique IDs and supported protocol/auth values', () =
   const authTypes = new Set(['bearer', 'x-api-key', 'api-key', 'x-goog-api-key', 'google-api-key', 'none', 'custom']);
   for (const provider of root.providers) {
     assert.ok(provider.id && provider.name, 'provider identity is required');
+    assert.ok(provider.description, provider.id + ' description is required');
+    assert.ok(provider.defaultModel, provider.id + ' defaultModel is required');
+    assert.ok(provider.baseUrl, provider.id + ' baseUrl is required');
     assert.ok(protocols.has(provider.protocol), provider.id + ' protocol');
     assert.ok(provider.auth && authTypes.has(provider.auth.type), provider.id + ' auth');
     if (provider.auth.type === 'custom') assert.ok(Array.isArray(provider.auth.headers), provider.id + ' custom auth headers');
     const url = new URL(provider.baseUrl);
     assert.ok(url.protocol === 'http:' || url.protocol === 'https:', provider.id + ' URL protocol');
   }
+});
+
+test('provider presets contain no embedded credentials', () => {
+  const root = JSON.parse(fs.readFileSync(new URL('../providers.json', import.meta.url), 'utf8'));
+
+  const credentialKeys = /(^|[-_])(key|token|secret|password|cookie|authorization)$/i;
+  const credentialPatterns = [
+    /sk-[A-Za-z0-9_-]{12,}/,              // OpenAI-style API keys
+    /gh[pousr]_[A-Za-z0-9_]{20,}/,        // GitHub tokens
+    /AIza[0-9A-Za-z_-]{20,}/,             // Google API keys
+    /xox[baprs]-[A-Za-z0-9-]{10,}/,       // Slack tokens
+    /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, // JWTs
+    /Bearer\s+[A-Za-z0-9._~+/-]{12,}/i,
+  ];
+
+  const walk = (value, path, insideHeaderMap) => {
+    if (typeof value === 'string') {
+      for (const pattern of credentialPatterns) {
+        assert.equal(pattern.test(value), false, `${path} looks like a credential value`);
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => walk(item, `${path}[${index}]`, insideHeaderMap));
+      return;
+    }
+    if (value && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) {
+        if (!insideHeaderMap) {
+          assert.equal(credentialKeys.test(key), false, `${path}.${key} is a credential field`);
+        }
+        walk(child, `${path}.${key}`, key === 'headers');
+      }
+    }
+  };
+
+  walk(root, 'providers.json', false);
 });
 
 test('local server serves branded assets with correct types and HEAD support', async () => {
